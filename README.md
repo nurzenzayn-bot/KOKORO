@@ -111,20 +111,6 @@ Workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) akan o
 3. Memperbarui tabel **Timeline Rilis** di `README.md` dan `CHANGELOG.md`.
 4. Memublikasikan **GitHub Release** baru lengkap dengan berkas `KOKORO-vX.Y.Z-release.apk` dan checksum `.sha256`.
 
-<details>
-<summary><b>🔐 Klik untuk melihat daftar GitHub Repository Secrets (Opsional untuk Keystore Tetap)</b></summary>
-
-Agar tanda tangan (*signing key*) APK Release selalu sama antar versi sehingga pengguna dapat menimpa instalasi tanpa menghapus aplikasi lama, tambahkan *Secrets* berikut di **Settings → Secrets and variables → Actions** repositori GitHub Anda:
-
-| Secret Name | Keterangan |
-| :--- | :--- |
-| `UPLOAD_KEYSTORE_BASE64` | Hasil encode base64 dari berkas keystore `.jks` Anda (dengan alias `upload`). |
-| `STORE_PASSWORD` | Kata sandi keystore `.jks`. |
-| `KEY_PASSWORD` | Kata sandi alias key `upload`. |
-
-> Jika *Secrets* belum diisi pada *push* pertama, workflow tetap menghasilkan **Release APK** dengan keystore sementara di CI agar build langsung berjalan.
-
-</details>
 
 ### 2. Cara Kerja Pembaruan In-App (GitHub Releases)
 - Pada APK hasil rilis GitHub Actions, alamat repositori (`owner/repo`) otomatis tertanam di `BuildConfig.GITHUB_REPO`. Anda juga dapat mengubah/mengisi repositori GitHub secara manual melalui **Pengaturan → Pembaruan Aplikasi**.

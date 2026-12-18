@@ -1,0 +1,72 @@
+<resources>
+    <string name="app_name">KOKORO</string>
+    <string name="app_tagline">Telepon &amp; Video Gratis Cukup 6 Digit</string>
+
+    <!-- Auth -->
+    <string name="auth_title">Masuk ke KOKORO</string>
+    <string name="auth_subtitle">Berkomunikasi suara, video, dan pesan gratis antar HP hanya dengan 6 digit angka unik.</string>
+    <string name="auth_google_button">Masuk dengan Google</string>
+    <string name="auth_loading">Menyiapkan akun…</string>
+    <string name="auth_cancelled">Login Google dibatalkan. Silakan pilih akun untuk melanjutkan.</string>
+
+    <!-- Onboarding 6-digit number -->
+    <string name="claim_title">Pilih 6 Digit Nomor Anda</string>
+    <string name="claim_subtitle">Nomor ini menjadi identitas telepon Anda agar mudah dihubungi perangkat lain tanpa biaya pulsa.</string>
+    <string name="claim_random_button">Saran Acak</string>
+    <string name="claim_confirm_button">Klaim Nomor Ini</string>
+    <string name="claim_available">Nomor tersedia dan siap digunakan</string>
+    <string name="claim_taken">Nomor sudah dipakai pengguna lain</string>
+    <string name="claim_checking">Memeriksa ketersediaan…</string>
+    <string name="claim_invalid">Masukkan tepat 6 angka (0–9)</string>
+
+    <!-- Tabs -->
+    <string name="tab_dialer">Telepon</string>
+    <string name="tab_history">Riwayat</string>
+    <string name="tab_contacts">Kontak</string>
+    <string name="tab_messages">Pesan</string>
+
+    <!-- Dialer -->
+    <string name="dialer_placeholder">Masukkan 6 digit nomor</string>
+    <string name="dialer_my_number_label">Nomor Saya</string>
+    <string name="dialer_call_audio">Telepon Suara</string>
+    <string name="dialer_call_video">Video Call</string>
+    <string name="dialer_send_message">Pesan</string>
+    <string name="dialer_lookup_found">Terdaftar: %1$s</string>
+    <string name="dialer_lookup_not_found">Nomor belum terdaftar</string>
+    <string name="dialer_lookup_self">Ini adalah nomor perangkat Anda sendiri</string>
+    <string name="dialer_number_copied">Nomor 6-digit disalin ke papan klip</string>
+
+    <!-- Call Screen -->
+    <string name="call_status_ringing_out">Memanggil…</string>
+    <string name="call_status_ringing_in">Panggilan Masuk</string>
+    <string name="call_status_connecting">Menghubungkan suara &amp; video…</string>
+    <string name="call_status_connected">Terhubung</string>
+    <string name="call_status_ended">Panggilan Berakhir</string>
+    <string name="call_accept">Terima</string>
+    <string name="call_decline">Tolak</string>
+    <string name="call_end">Akhiri</string>
+    <string name="call_mute">Bisukan</string>
+    <string name="call_speaker">Speaker</string>
+    <string name="call_video">Kamera</string>
+    <string name="call_flip_camera">Balik</string>
+    <string name="call_minimize">Perkecil</string>
+    <string name="call_quick_chat">Pesan Cepat</string>
+    <string name="call_permission_rationale">Izin mikrofon diperlukan untuk panggilan suara WebRTC gratis.</string>
+
+    <!-- Contacts, History, Messages & Settings -->
+    <string name="empty_history_title">Belum Ada Riwayat Panggilan</string>
+    <string name="empty_history_subtitle">Masukkan 6 digit nomor teman Anda di tab Telepon untuk mulai menghubungi secara gratis.</string>
+    <string name="empty_contacts_title">Daftar Kontak Masih Kosong</string>
+    <string name="empty_contacts_subtitle">Simpan nomor 6-digit orang terdekat agar bisa menelepon dengan satu ketukan.</string>
+    <string name="empty_messages_title">Belum Ada Percakapan</string>
+    <string name="empty_messages_subtitle">Mulai kirim pesan teks singkat ke nomor 6-digit siapa saja yang sudah terdaftar.</string>
+    <string name="settings_title">Pengaturan &amp; Identitas</string>
+    <string name="settings_change_number">Ganti Nomor 6-Digit</string>
+    <string name="settings_theme_title">Tema Tampilan</string>
+    <string name="settings_glass_blur">Efek Liquid Glass Dinamis</string>
+    <string name="settings_sign_out">Keluar dari Akun</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_calls_name">Panggilan Aktif</string>
+    <string name="notification_channel_calls_desc">Menjaga kualitas suara tetap stabil saat panggilan berlangsung</string>
+</resources>

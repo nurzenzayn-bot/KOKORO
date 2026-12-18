@@ -1,0 +1,330 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSixDigit(num) {
+      return num is string && num.size() == 6 && num.matches('^[0-9]{6}$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.sixDigitId is string &&
+             (data.sixDigitId == '' || isValidSixDigit(data.sixDigitId)) &&
+             data.themeMode in ['system', 'dark', 'light'] &&
+             data.dynamicBlur is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNumberEntry(data, sixDigitId) {
+      return data.sixDigitId == sixDigitId &&
+             isValidSixDigit(data.sixDigitId) &&
+             data.ownerUid is string &&
+             data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.onlineStatus in ['online', 'busy', 'offline'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContactEntry(data, contactNumber) {
+      return data.contactNumber == contactNumber &&
+             isValidSixDigit(data.contactNumber) &&
+             data.contactUid is string &&
+             data.contactUid.size() >= 1 && data.contactUid.size() <= 128 &&
+             data.nickname is string &&
+             data.nickname.size() >= 1 && data.nickname.size() <= 50 &&
+             data.favorite is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCallHistoryEntry(data) {
+      return isValidSixDigit(data.peerNumber) &&
+             data.peerUid is string &&
+             data.peerUid.size() >= 1 && data.peerUid.size() <= 128 &&
+             data.peerName is string &&
+             data.peerName.size() >= 1 && data.peerName.size() <= 50 &&
+             data.direction in ['outgoing', 'incoming', 'missed'] &&
+             data.callType in ['audio', 'video'] &&
+             data.durationSeconds is int &&
+             data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCallDoc(data) {
+      return data.callerUid is string && data.callerUid.size() >= 1 && data.callerUid.size() <= 128 &&
+             isValidSixDigit(data.callerNumber) &&
+             data.callerName is string && data.callerName.size() >= 1 && data.callerName.size() <= 50 &&
+             data.calleeUid is string && data.calleeUid.size() >= 1 && data.calleeUid.size() <= 128 &&
+             data.callerUid != data.calleeUid &&
+             isValidSixDigit(data.calleeNumber) &&
+             data.calleeName is string && data.calleeName.size() >= 1 && data.calleeName.size() <= 50 &&
+             data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             data.callerUid in data.participantUids &&
+             data.calleeUid in data.participantUids &&
+             data.callType in ['audio', 'video'] &&
+             data.status in ['ringing', 'connected', 'ended', 'rejected', 'missed'] &&
+             data.sdpOffer is string && data.sdpOffer.size() >= 1 && data.sdpOffer.size() <= 25000 &&
+             (!('sdpAnswer' in data) || (data.sdpAnswer is string && data.sdpAnswer.size() <= 25000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidIceCandidate(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             data.sdpMid is string && data.sdpMid.size() <= 64 &&
+             data.sdpMLineIndex is int && data.sdpMLineIndex >= 0 && data.sdpMLineIndex <= 20 &&
+             data.candidate is string && data.candidate.size() >= 1 && data.candidate.size() <= 4096 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidConversation(data) {
+      return data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             data.participantAUid is string && data.participantAUid.size() >= 1 && data.participantAUid.size() <= 128 &&
+             data.participantBUid is string && data.participantBUid.size() >= 1 && data.participantBUid.size() <= 128 &&
+             data.participantAUid != data.participantBUid &&
+             data.participantAUid in data.participantUids &&
+             data.participantBUid in data.participantUids &&
+             isValidSixDigit(data.participantANumber) &&
+             isValidSixDigit(data.participantBNumber) &&
+             data.participantAName is string && data.participantAName.size() >= 1 && data.participantAName.size() <= 50 &&
+             data.participantBName is string && data.participantBName.size() >= 1 && data.participantBName.size() <= 50 &&
+             data.lastMessageText is string && data.lastMessageText.size() <= 1000 &&
+             data.lastSenderUid is string && data.lastSenderUid in data.participantUids &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             isValidSixDigit(data.senderNumber) &&
+             data.recipientUid is string && data.recipientUid.size() >= 1 && data.recipientUid.size() <= 128 &&
+             data.participantUids is list &&
+             data.participantUids.size() == 2 &&
+             data.senderUid in data.participantUids &&
+             data.recipientUid in data.participantUids &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.messageType in ['text', 'call_invite'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. PRIVATE USER PROFILES ---
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'sixDigitId', 'themeMode', 'dynamicBlur', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'sixDigitId', 'themeMode', 'dynamicBlur', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'sixDigitId', 'themeMode', 'dynamicBlur', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // --- 1a. SAVED CONTACTS ---
+      match /contacts/{contactNumber} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidSixDigit(contactNumber) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidSixDigit(contactNumber) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['contactNumber', 'contactUid', 'nickname', 'favorite', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['contactNumber', 'contactUid', 'nickname', 'favorite', 'createdAt', 'updatedAt']) &&
+                         isValidContactEntry(incoming(), contactNumber);
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidSixDigit(contactNumber) &&
+                         request.auth.uid == userId &&
+                         incoming().contactNumber == existing().contactNumber &&
+                         incoming().contactUid == existing().contactUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidContactEntry(incoming(), contactNumber) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'favorite', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidSixDigit(contactNumber) && request.auth.uid == userId;
+      }
+
+      // --- 1b. CALL HISTORY ---
+      match /callHistory/{historyId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(historyId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(historyId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['peerNumber', 'peerUid', 'peerName', 'direction', 'callType', 'durationSeconds', 'createdAt']) &&
+                         incoming().keys().hasOnly(['peerNumber', 'peerUid', 'peerName', 'direction', 'callType', 'durationSeconds', 'createdAt']) &&
+                         isValidCallHistoryEntry(incoming());
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(historyId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- 2. PUBLIC 6-DIGIT DIRECTORY (NO PII) ---
+    match /numberRegistry/{sixDigitId} {
+      allow get: if isSignedIn() && isValidSixDigit(sixDigitId);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidSixDigit(sixDigitId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['sixDigitId', 'ownerUid', 'displayName', 'onlineStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['sixDigitId', 'ownerUid', 'displayName', 'photoUrl', 'onlineStatus', 'createdAt', 'updatedAt']) &&
+                       isValidNumberEntry(incoming(), sixDigitId);
+
+      allow update: if isSignedIn() &&
+                       isValidSixDigit(sixDigitId) &&
+                       existing().ownerUid == request.auth.uid &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().sixDigitId == existing().sixDigitId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidNumberEntry(incoming(), sixDigitId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'onlineStatus', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidSixDigit(sixDigitId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // --- 3. WEBRTC CALL SIGNALING ---
+    match /calls/{callId} {
+      allow get: if isSignedIn() && isValidId(callId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(callId) &&
+                       incoming().callerUid == request.auth.uid &&
+                       incoming().status == 'ringing' &&
+                       incoming().keys().hasAll(['callerUid', 'callerNumber', 'callerName', 'calleeUid', 'calleeNumber', 'calleeName', 'participantUids', 'callType', 'status', 'sdpOffer', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['callerUid', 'callerNumber', 'callerName', 'calleeUid', 'calleeNumber', 'calleeName', 'participantUids', 'callType', 'status', 'sdpOffer', 'sdpAnswer', 'createdAt', 'updatedAt']) &&
+                       isValidCallDoc(incoming()) &&
+                       exists(/databases/$(database)/documents/numberRegistry/$(incoming().calleeNumber));
+
+      allow update: if isSignedIn() &&
+                       isValidId(callId) &&
+                       isValidCallDoc(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().callerUid == existing().callerUid &&
+                       incoming().calleeUid == existing().calleeUid &&
+                       incoming().callerNumber == existing().callerNumber &&
+                       incoming().calleeNumber == existing().calleeNumber &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       !(existing().status in ['ended', 'rejected', 'missed']) &&
+                       (
+                         (request.auth.uid == existing().calleeUid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sdpAnswer', 'updatedAt'])) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                       );
+
+      allow delete: if isSignedIn() && isValidId(callId) && request.auth.uid in existing().participantUids;
+
+      match /candidates/{candidateId} {
+        allow get: if isSignedIn() && isValidId(callId) && isValidId(candidateId) && request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() && isValidId(callId) && request.auth.uid in resource.data.participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(callId) &&
+                         isValidId(candidateId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().participantUids &&
+                         incoming().keys().hasAll(['senderUid', 'participantUids', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderUid', 'participantUids', 'sdpMid', 'sdpMLineIndex', 'candidate', 'createdAt']) &&
+                         isValidIceCandidate(incoming()) &&
+                         exists(/databases/$(database)/documents/calls/$(callId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/calls/$(callId)).data.participantUids;
+      }
+    }
+
+    // --- 4. DIRECT MESSAGING THREADS ---
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().lastSenderUid == request.auth.uid &&
+                       incoming().keys().hasAll(['participantUids', 'participantAUid', 'participantANumber', 'participantAName', 'participantBUid', 'participantBNumber', 'participantBName', 'lastMessageText', 'lastSenderUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['participantUids', 'participantAUid', 'participantANumber', 'participantAName', 'participantBUid', 'participantBNumber', 'participantBName', 'lastMessageText', 'lastSenderUid', 'createdAt', 'updatedAt']) &&
+                       isValidConversation(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().participantAUid == existing().participantAUid &&
+                       incoming().participantBUid == existing().participantBUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastSenderUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['participantANumber', 'participantAName', 'participantBNumber', 'participantBName', 'lastMessageText', 'lastSenderUid', 'updatedAt']);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(conversationId) && isValidId(messageId) && request.auth.uid in existing().participantUids;
+        allow list: if isSignedIn() && isValidId(conversationId) && request.auth.uid in resource.data.participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().participantUids &&
+                         incoming().keys().hasAll(['senderUid', 'senderNumber', 'recipientUid', 'participantUids', 'text', 'messageType', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderUid', 'senderNumber', 'recipientUid', 'participantUids', 'text', 'messageType', 'createdAt']) &&
+                         isValidMessage(incoming()) &&
+                         existsAfter(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         request.auth.uid in getAfter(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids;
+      }
+    }
+  }
+}

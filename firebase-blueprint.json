@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account settings and claimed 6-digit phone identity.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the account owner." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email address (private to owner)." },
+        "photoUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "sixDigitId": { "type": "string", "description": "Claimed 6-digit numeric identity or empty string before selection." },
+        "themeMode": { "type": "string", "enum": ["system", "dark", "light"], "description": "UI theme preference." },
+        "dynamicBlur": { "type": "boolean", "description": "Whether Liquid Glass dynamic blur is enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "sixDigitId", "themeMode", "dynamicBlur", "createdAt", "updatedAt"]
+    },
+    "NumberRegistryEntry": {
+      "title": "NumberRegistryEntry",
+      "description": "Publicly queryable 6-digit numeric identity directory without PII.",
+      "type": "object",
+      "properties": {
+        "sixDigitId": { "type": "string", "description": "Unique 6-digit phone identity." },
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID owning this 6-digit number." },
+        "displayName": { "type": "string", "description": "Public display name shown on caller ID." },
+        "photoUrl": { "type": "string", "description": "Optional public avatar URL." },
+        "onlineStatus": { "type": "string", "enum": ["online", "busy", "offline"], "description": "Availability status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["sixDigitId", "ownerUid", "displayName", "onlineStatus", "createdAt", "updatedAt"]
+    },
+    "ContactEntry": {
+      "title": "ContactEntry",
+      "description": "Saved 6-digit contact under a user's private address book.",
+      "type": "object",
+      "properties": {
+        "contactNumber": { "type": "string", "description": "6-digit number of the saved contact." },
+        "contactUid": { "type": "string", "description": "Auth UID of the contact." },
+        "nickname": { "type": "string", "description": "Display nickname." },
+        "favorite": { "type": "boolean", "description": "Whether the contact is pinned as favorite." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["contactNumber", "contactUid", "nickname", "favorite", "createdAt", "updatedAt"]
+    },
+    "CallHistoryEntry": {
+      "title": "CallHistoryEntry",
+      "description": "Call history log entry owned by a user.",
+      "type": "object",
+      "properties": {
+        "peerNumber": { "type": "string", "description": "Remote 6-digit number." },
+        "peerUid": { "type": "string", "description": "Remote Auth UID." },
+        "peerName": { "type": "string", "description": "Remote display name." },
+        "direction": { "type": "string", "enum": ["outgoing", "incoming", "missed"], "description": "Call direction." },
+        "callType": { "type": "string", "enum": ["audio", "video"], "description": "Audio or video call." },
+        "durationSeconds": { "type": "integer", "description": "Duration in seconds." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." }
+      },
+      "required": ["peerNumber", "peerUid", "peerName", "direction", "callType", "durationSeconds", "createdAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "WebRTC signaling session between two 6-digit users.",
+      "type": "object",
+      "properties": {
+        "callerUid": { "type": "string" },
+        "callerNumber": { "type": "string" },
+        "callerName": { "type": "string" },
+        "calleeUid": { "type": "string" },
+        "calleeNumber": { "type": "string" },
+        "calleeName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "callType": { "type": "string", "enum": ["audio", "video"] },
+        "status": { "type": "string", "enum": ["ringing", "connected", "ended", "rejected", "missed"] },
+        "sdpOffer": { "type": "string" },
+        "sdpAnswer": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callerUid", "callerNumber", "callerName", "calleeUid", "calleeNumber", "calleeName", "participantUids", "callType", "status", "sdpOffer", "createdAt", "updatedAt"]
+    },
+    "IceCandidateDoc": {
+      "title": "IceCandidateDoc",
+      "description": "Trickle ICE candidate for an active WebRTC call.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "sdpMid": { "type": "string" },
+        "sdpMLineIndex": { "type": "integer" },
+        "candidate": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "participantUids", "sdpMid", "sdpMLineIndex", "candidate", "createdAt"]
+    },
+    "ConversationThread": {
+      "title": "ConversationThread",
+      "description": "Direct messaging thread between two 6-digit users.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "participantAUid": { "type": "string" },
+        "participantANumber": { "type": "string" },
+        "participantAName": { "type": "string" },
+        "participantBUid": { "type": "string" },
+        "participantBNumber": { "type": "string" },
+        "participantBName": { "type": "string" },
+        "lastMessageText": { "type": "string" },
+        "lastSenderUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "participantAUid", "participantANumber", "participantAName", "participantBUid", "participantBNumber", "participantBName", "lastMessageText", "lastSenderUid", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual text message inside a conversation thread.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderNumber": { "type": "string" },
+        "recipientUid": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "text": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["text", "call_invite"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderNumber", "recipientUid", "participantUids", "text", "messageType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile and claimed 6-digit identity."
+    },
+    "/numberRegistry/{sixDigitId}": {
+      "schema": { "$ref": "#/entities/NumberRegistryEntry" },
+      "description": "Public 6-digit phone directory mapping 6-digit IDs to owner UIDs."
+    },
+    "/users/{userId}/contacts/{contactNumber}": {
+      "schema": { "$ref": "#/entities/ContactEntry" },
+      "description": "User's saved 6-digit contacts."
+    },
+    "/users/{userId}/callHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/CallHistoryEntry" },
+      "description": "User's call history entries."
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "Active and recent WebRTC call signaling sessions."
+    },
+    "/calls/{callId}/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/IceCandidateDoc" },
+      "description": "ICE candidates exchanged during WebRTC negotiation."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/ConversationThread" },
+      "description": "Direct messaging threads keyed by sorted UID pair."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Individual messages within a conversation thread."
+    }
+  }
+}

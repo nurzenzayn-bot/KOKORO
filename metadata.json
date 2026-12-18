@@ -1,0 +1,6 @@
+{
+  "name": "KOKORO",
+  "description": "Aplikasi telepon VoIP, video call, dan pesan teks gratis cukup dengan nomor identitas 6 digit dan desain BitChord Liquid Glass.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

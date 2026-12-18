@@ -55,9 +55,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.call.CallCoordinatorViewModel
 import com.example.call.CallUiPhase
+import com.example.data.GitHubUpdateChecker
 import com.example.data.HexaRepository
 import com.example.data.NumberRegistryEntry
 import com.example.data.UiState
+import com.example.data.UpdateCheckState
 import com.example.data.UserProfile
 import com.example.data.attemptAutoSignIn
 import com.example.data.authStateFlow
@@ -75,6 +77,7 @@ import com.example.ui.screens.DialerScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.MessagesScreen
 import com.example.ui.screens.SettingsSheet
+import com.example.ui.screens.UpdateAvailableDialog
 import com.example.ui.screens.formatTimer
 import com.example.ui.theme.HexaCallTheme
 import com.example.ui.viewmodel.MainViewModel
@@ -150,7 +153,7 @@ fun AuthenticatedHexaCallApp(
                 val app = checkNotNull(this[APPLICATION_KEY])
                 val dbId = app.getString(R.string.firestore_database_id)
                 val db = FirebaseFirestore.getInstance(dbId)
-                MainViewModel(HexaRepository(db), currentUserId, firebaseUser)
+                MainViewModel(HexaRepository(db), currentUserId, firebaseUser, GitHubUpdateChecker(app))
             }
         }
     )
@@ -175,6 +178,9 @@ fun AuthenticatedHexaCallApp(
     val claimState by mainViewModel.claimState.collectAsStateWithLifecycle()
     val dialerState by mainViewModel.dialerState.collectAsStateWithLifecycle()
     val toastMsg by mainViewModel.toastMessage.collectAsStateWithLifecycle()
+    val repoSlug by mainViewModel.repoSlug.collectAsStateWithLifecycle()
+    val updateState by mainViewModel.updateState.collectAsStateWithLifecycle()
+    val showUpdateDialog by mainViewModel.showUpdateDialog.collectAsStateWithLifecycle()
 
     val callState by callViewModel.callState.collectAsStateWithLifecycle()
     val eglBase by callViewModel.eglBaseFlow.collectAsStateWithLifecycle()
@@ -522,6 +528,8 @@ fun AuthenticatedHexaCallApp(
                         if (showSettingsSheet) {
                             SettingsSheet(
                                 profile = activeProfile,
+                                repoSlug = repoSlug,
+                                updateState = updateState,
                                 onDismiss = { showSettingsSheet = false },
                                 onChangeNumber = {
                                     showSettingsSheet = false
@@ -533,10 +541,29 @@ fun AuthenticatedHexaCallApp(
                                 onDynamicBlurChange = { blur ->
                                     mainViewModel.updatePreferences(themeMode, blur)
                                 },
+                                onCheckUpdate = { rawRepo ->
+                                    mainViewModel.saveAndCheckRepoUpdate(rawRepo)
+                                },
+                                onDownloadUpdate = { url ->
+                                    mainViewModel.downloadUpdateUrl(url)
+                                },
                                 onSignOut = {
                                     showSettingsSheet = false
                                     onSignOut()
                                 }
+                            )
+                        }
+
+                        val availableUpdate = updateState as? UpdateCheckState.UpdateAvailable
+                        if (showUpdateDialog && availableUpdate != null) {
+                            UpdateAvailableDialog(
+                                release = availableUpdate.release,
+                                currentVersion = availableUpdate.currentVersion,
+                                onDownloadClick = {
+                                    mainViewModel.dismissUpdateDialog()
+                                    mainViewModel.downloadUpdateUrl(availableUpdate.release.downloadUrl)
+                                },
+                                onDismiss = mainViewModel::dismissUpdateDialog
                             )
                         }
                     }

@@ -69,4 +69,12 @@
     <!-- Notifications -->
     <string name="notification_channel_calls_name">Panggilan Aktif</string>
     <string name="notification_channel_calls_desc">Menjaga kualitas suara tetap stabil saat panggilan berlangsung</string>
+
+    <!-- In-App GitHub Updater -->
+    <string name="update_section_title">Pembaruan Aplikasi (GitHub)</string>
+    <string name="update_available_title">Versi Baru Tersedia</string>
+    <string name="update_download_button">Unduh APK Rilis</string>
+    <string name="update_check_button">Periksa</string>
+    <string name="update_later_button">Nanti Saja</string>
+    <string name="update_repo_hint">owner/repo (misal: user/kokoro)</string>
 </resources>

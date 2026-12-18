@@ -7,9 +7,11 @@ import com.example.data.CallHistoryEntry
 import com.example.data.ChatMessage
 import com.example.data.ContactEntry
 import com.example.data.ConversationThread
+import com.example.data.GitHubUpdateChecker
 import com.example.data.HexaRepository
 import com.example.data.NumberRegistryEntry
 import com.example.data.UiState
+import com.example.data.UpdateCheckState
 import com.example.data.UserProfile
 import com.example.data.unwrapFirestoreException
 import com.google.firebase.auth.FirebaseUser
@@ -49,7 +51,8 @@ data class DialerLookupState(
 class MainViewModel(
     private val repository: HexaRepository,
     private val currentUserId: String,
-    private val firebaseUser: FirebaseUser
+    private val firebaseUser: FirebaseUser,
+    private val updateChecker: GitHubUpdateChecker
 ) : ViewModel() {
 
     val userProfile: StateFlow<UiState<UserProfile?>> = repository.observeUserProfile(currentUserId)
@@ -161,12 +164,27 @@ class MainViewModel(
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
 
+    private val _repoSlug = MutableStateFlow(updateChecker.getConfiguredRepoSlug())
+    val repoSlug: StateFlow<String> = _repoSlug.asStateFlow()
+
+    private val _updateState = MutableStateFlow<UpdateCheckState>(UpdateCheckState.Idle)
+    val updateState: StateFlow<UpdateCheckState> = _updateState.asStateFlow()
+
+    private val _showUpdateDialog = MutableStateFlow(false)
+    val showUpdateDialog: StateFlow<Boolean> = _showUpdateDialog.asStateFlow()
+
     private var claimCheckJob: Job? = null
     private var dialerLookupJob: Job? = null
 
     init {
         viewModelScope.launch {
             repository.ensureUserProfile(firebaseUser)
+        }
+        viewModelScope.launch {
+            delay(1200)
+            if (updateChecker.getConfiguredRepoSlug().isNotBlank()) {
+                checkForAppUpdates(showDialogIfAvailable = true, silent = true)
+            }
         }
     }
 
@@ -408,6 +426,47 @@ class MainViewModel(
 
     fun clearToast() {
         _toastMessage.value = null
+    }
+
+    // --- GITHUB IN-APP UPDATES ---
+
+    fun saveAndCheckRepoUpdate(rawRepoInput: String) {
+        val trimmed = rawRepoInput.trim()
+        if (trimmed.isNotBlank()) {
+            val saved = updateChecker.saveRepoSlug(trimmed)
+            if (saved.isFailure) {
+                _updateState.value = UpdateCheckState.Error(
+                    saved.exceptionOrNull()?.localizedMessage ?: "Format repositori tidak valid"
+                )
+                return
+            }
+            _repoSlug.value = saved.getOrNull().orEmpty()
+        }
+        checkForAppUpdates(showDialogIfAvailable = true, silent = false)
+    }
+
+    fun checkForAppUpdates(showDialogIfAvailable: Boolean = true, silent: Boolean = false) {
+        viewModelScope.launch {
+            _updateState.value = UpdateCheckState.Checking
+            val result = updateChecker.checkLatestRelease(_repoSlug.value)
+            _updateState.value = result
+            if (result is UpdateCheckState.UpdateAvailable && showDialogIfAvailable) {
+                _showUpdateDialog.value = true
+            } else if (!silent && result is UpdateCheckState.UpToDate) {
+                _toastMessage.value = "KOKORO v${result.currentVersion} sudah versi terbaru"
+            }
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _showUpdateDialog.value = false
+    }
+
+    fun downloadUpdateUrl(url: String) {
+        val opened = updateChecker.openReleaseDownload(url)
+        if (!opened) {
+            _toastMessage.value = "Tidak dapat membuka tautan unduhan APK"
+        }
     }
 
     private companion object {

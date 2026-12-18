@@ -1,0 +1,148 @@
+name: Build & Publish KOKORO Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versi rilis manual (contoh: 1.0.1)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    name: Build Signed Release APK & Update Timeline
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve Release Version
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+            VERSION="${VERSION#v}"
+          else
+            VERSION="1.0.${{ github.run_number }}"
+          fi
+          VERSION_CODE="${{ github.run_number }}"
+          if [[ "$VERSION_CODE" -lt 1 ]]; then VERSION_CODE=1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "commit_short=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Configure Release Keystore
+        shell: bash
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          SECRET_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          SECRET_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          KEYSTORE_FILE="${{ github.workspace }}/my-upload-key.jks"
+          if [[ -n "$UPLOAD_KEYSTORE_BASE64" ]]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "::warning::UPLOAD_KEYSTORE_BASE64 belum diset di Repository Secrets. Membuat keystore rilis sementara untuk build APK Release."
+            CI_PASS="kokoro-release-ci"
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE_FILE" \
+              -alias upload \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$CI_PASS" -keypass "$CI_PASS" \
+              -dname "CN=KOKORO, OU=Release, O=KOKORO, L=Jakarta, ST=JK, C=ID"
+            echo "KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+            echo "STORE_PASSWORD=$CI_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=$CI_PASS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Ensure Gradle Wrapper Executable
+        run: chmod +x ./gradlew
+
+      - name: Build Release APK
+        run: |
+          ./gradlew :app:assembleRelease \
+            -PKOKORO_VERSION_CODE=${{ steps.meta.outputs.version_code }} \
+            -PKOKORO_VERSION_NAME=${{ steps.meta.outputs.version }} \
+            -PKOKORO_GITHUB_REPO=${{ github.repository }}
+
+      - name: Package Release APK Artifact
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/KOKORO-${{ steps.meta.outputs.tag }}-release.apk"
+          sha256sum "dist/KOKORO-${{ steps.meta.outputs.tag }}-release.apk" > "dist/KOKORO-${{ steps.meta.outputs.tag }}-release.apk.sha256"
+
+      - name: Update README & CHANGELOG Release Timeline
+        shell: bash
+        env:
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_CODE: ${{ steps.meta.outputs.version_code }}
+          COMMIT_SHA: ${{ steps.meta.outputs.commit_short }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          REPO_SLUG: ${{ github.repository }}
+        run: |
+          python3 scripts/update_release_timeline.py
+
+      - name: Commit Updated Timeline
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md CHANGELOG.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): catat timeline ${{ steps.meta.outputs.tag }} [skip ci]"
+            git push origin HEAD:${{ github.ref_name }} || true
+          fi
+
+      - name: Upload Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KOKORO-${{ steps.meta.outputs.tag }}-release
+          path: dist/KOKORO-${{ steps.meta.outputs.tag }}-release.apk*
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "KOKORO ${{ steps.meta.outputs.tag }} (Release APK)"
+          body: |
+            ## Pembaruan KOKORO ${{ steps.meta.outputs.tag }}
+            - **Build Type:** Signed Release APK (`com.kokoro.id`)
+            - **Version Code:** `${{ steps.meta.outputs.version_code }}`
+            - **Commit:** `${{ steps.meta.outputs.commit_short }}`
+            - **Catatan Perubahan:** ${{ github.event.head_commit.message }}
+
+            > Unduh berkas `KOKORO-${{ steps.meta.outputs.tag }}-release.apk` di bawah atau langsung melalui menu **Pengaturan -> Pembaruan Aplikasi** di dalam aplikasi KOKORO.
+          files: |
+            dist/KOKORO-${{ steps.meta.outputs.tag }}-release.apk
+            dist/KOKORO-${{ steps.meta.outputs.tag }}-release.apk.sha256
+          generate_release_notes: true

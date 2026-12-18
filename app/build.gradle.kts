@@ -16,8 +16,12 @@ android {
     applicationId = "com.kokoro.id"
     minSdk = 24
     targetSdk = 37
-    versionCode = 1
-    versionName = "1.0"
+    val releaseVersionCode = (project.findProperty("KOKORO_VERSION_CODE") as? String)?.toIntOrNull() ?: 1
+    val releaseVersionName = (project.findProperty("KOKORO_VERSION_NAME") as? String)?.takeIf { it.isNotBlank() } ?: "1.0.0"
+    val githubRepo = (project.findProperty("KOKORO_GITHUB_REPO") as? String)?.trim().orEmpty()
+    versionCode = releaseVersionCode
+    versionName = releaseVersionName
+    buildConfigField("String", "GITHUB_REPO", "\"${githubRepo.replace("\"", "")}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -123,7 +127,7 @@ dependencies {
   implementation(libs.haze.materials)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
-  // implementation(libs.okhttp)
+  implementation(libs.okhttp)
   // implementation(libs.play.services.location)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

@@ -97,6 +97,7 @@ sequenceDiagram
 <!-- TIMELINE:START -->
 | Versi | Build | Tanggal (WIB) | Commit | Ringkasan Perubahan | Unduhan |
 | :--- | :---: | :--- | :---: | :--- | :---: |
+| [v1.0.3](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.3) | `3` | 19 Dec 2026, 01:41 WIB | `87147f0` | Pembaruan aplikasi | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.3/KOKORO-v1.0.3-release.apk) |
 | [v1.0.2](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.2) | `2` | 19 Dec 2026, 00:42 WIB | `00a3f28` | fix(build): resolve default_web_client_id dynamically, update CI workflow, and clean public docs | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.2/KOKORO-v1.0.2-release.apk) |
 | `v1.0.0` | `1` | 18 Des 2026, 23:45 WIB | `initial` | Rilis awal KOKORO (`com.kokoro.id`): WebRTC suara/video, klaim 6-digit, pesan, BitChord UI, & Update In-App GitHub | `KOKORO-v1.0.0-release.apk` |
 <!-- TIMELINE:END -->

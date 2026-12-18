@@ -1,5 +1,10 @@
 # Riwayat Perubahan KOKORO
 
+## v1.0.3 (Build 3) — 19 Dec 2026, 01:41 WIB
+- **Commit:** `87147f0`
+- **Perubahan:** Pembaruan aplikasi
+- **Artefak:** `KOKORO-v1.0.3-release.apk`
+
 ## v1.0.2 (Build 2) — 19 Dec 2026, 00:42 WIB
 - **Commit:** `00a3f28`
 - **Perubahan:** fix(build): resolve default_web_client_id dynamically, update CI workflow, and clean public docs

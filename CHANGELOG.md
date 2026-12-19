@@ -1,5 +1,10 @@
 # Riwayat Perubahan KOKORO
 
+## v1.0.9 (Build 9) — 19 Dec 2026, 14:45 WIB
+- **Commit:** `3f3fa04`
+- **Perubahan:** Fix incoming call build errors
+- **Artefak:** `KOKORO-v1.0.9-release.apk`
+
 ## v1.0.7 (Build 7) — 19 Dec 2026, 14:13 WIB
 - **Commit:** `3341aa9`
 - **Perubahan:** Fix top header blur obscuring status/title area

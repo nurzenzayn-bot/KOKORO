@@ -117,7 +117,7 @@ fun TopFadeScrim(
     val bg = MaterialTheme.colorScheme.background
     val brush = rememberSmootherStepGradient(
         baseColor = bg,
-        startAlpha = 0.94f,
+        startAlpha = 0.72f,
         endAlpha = 0f,
         topToBottom = true
     )

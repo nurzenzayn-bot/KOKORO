@@ -26,8 +26,10 @@ class CallForegroundService : Service() {
 
         val peerTitle = intent?.getStringExtra(EXTRA_PEER_TITLE) ?: "Panggilan KOKORO"
         val peerStatus = intent?.getStringExtra(EXTRA_PEER_STATUS) ?: "Terhubung"
+        val isIncoming = intent?.action == ACTION_INCOMING
 
-        ensureNotificationChannel()
+        val channelId = if (isIncoming) CHANNEL_ID_INCOMING else CHANNEL_ID
+        ensureNotificationChannel(incoming = isIncoming)
 
         val openAppIntent = PendingIntent.getActivity(
             this,
@@ -38,15 +40,30 @@ class CallForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(peerTitle)
             .setContentText(peerStatus)
-            .setOngoing(true)
+            .setOngoing(!isIncoming)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openAppIntent)
-            .build()
+
+        if (isIncoming) {
+            // Try full-screen intent so the incoming call UI can surface on locked screens.
+            val fullScreenPendingIntent = PendingIntent.getActivity(
+                this,
+                1,
+                Intent(this, MainActivity::class.java).apply {
+                    this.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    putExtra(EXTRA_INCOMING_CALL, true)
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            builder.setFullScreenIntent(fullScreenPendingIntent, true)
+        }
+
+        val notification = builder.build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
@@ -61,31 +78,62 @@ class CallForegroundService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun ensureNotificationChannel() {
+    private fun ensureNotificationChannel(incoming: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.notification_channel_calls_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = getString(R.string.notification_channel_calls_desc)
+            if (!incoming) {
+                val active = NotificationChannel(
+                    CHANNEL_ID,
+                    getString(R.string.notification_channel_calls_name),
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = getString(R.string.notification_channel_calls_desc)
+                }
+                manager.createNotificationChannel(active)
             }
-            manager.createNotificationChannel(channel)
+            val ring = NotificationChannel(
+                CHANNEL_ID_INCOMING,
+                getString(R.string.notification_channel_incoming_name),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = getString(R.string.notification_channel_incoming_desc)
+                enableVibration(true)
+                setSound(
+                    android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_RINGTONE),
+                    null
+                )
+            }
+            manager.createNotificationChannel(ring)
         }
     }
 
     companion object {
         private const val CHANNEL_ID = "hexacall_active_call"
+        private const val CHANNEL_ID_INCOMING = "hexacall_incoming_call"
         private const val NOTIFICATION_ID = 6061
         private const val ACTION_START = "com.example.call.ACTION_START"
+        private const val ACTION_INCOMING = "com.example.call.ACTION_INCOMING"
         private const val ACTION_STOP = "com.example.call.ACTION_STOP"
         private const val EXTRA_PEER_TITLE = "peer_title"
         private const val EXTRA_PEER_STATUS = "peer_status"
+        const val EXTRA_INCOMING_CALL = "incoming_call"
 
         fun start(context: Context, peerTitle: String, statusText: String) {
             val intent = Intent(context, CallForegroundService::class.java).apply {
                 action = ACTION_START
+                putExtra(EXTRA_PEER_TITLE, peerTitle)
+                putExtra(EXTRA_PEER_STATUS, statusText)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        fun startIncoming(context: Context, peerTitle: String, statusText: String) {
+            val intent = Intent(context, CallForegroundService::class.java).apply {
+                action = ACTION_INCOMING
                 putExtra(EXTRA_PEER_TITLE, peerTitle)
                 putExtra(EXTRA_PEER_STATUS, statusText)
             }

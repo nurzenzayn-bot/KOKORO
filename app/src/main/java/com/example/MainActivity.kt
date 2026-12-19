@@ -122,6 +122,10 @@ fun HexaCallAppRoot() {
     }
 
     val user = currentUser
+    // Handle full-screen incoming call intent from notification.
+    val isIncomingCall = intent?.getBooleanExtra(
+        com.example.call.CallForegroundService.EXTRA_INCOMING_CALL, false
+    ) == true
     if (user == null) {
         HexaCallTheme(themeMode = "system", dynamicBlur = true) {
             AuthScreen(onAuthSuccess = {})
@@ -133,7 +137,8 @@ fun HexaCallAppRoot() {
                 firebaseUser = user,
                 onSignOut = {
                     signOutUser(credentialManager, scope)
-                }
+                },
+                showIncomingFromNotification = isIncomingCall
             )
         }
     }
@@ -143,7 +148,8 @@ fun HexaCallAppRoot() {
 fun AuthenticatedHexaCallApp(
     currentUserId: String,
     firebaseUser: FirebaseUser,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    showIncomingFromNotification: Boolean = false
 ) {
     val context = LocalContext.current
     val mainViewModel: MainViewModel = viewModel(
@@ -202,6 +208,13 @@ fun AuthenticatedHexaCallApp(
 
     LaunchedEffect(profile) {
         callViewModel.updateCurrentProfile(profile)
+    }
+
+    // When opened from a full-screen incoming call notification, auto-answer immediately if still ringing.
+    if (showIncomingFromNotification) {
+        LaunchedEffect(Unit) {
+            callViewModel.answerIncomingCall()
+        }
     }
 
     val snackbarHostState = remember { SnackbarHostState() }

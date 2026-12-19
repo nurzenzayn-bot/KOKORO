@@ -54,6 +54,7 @@ class CallCoordinatorViewModel(
 
     private val context = appContext.applicationContext
     val webRtcManager = WebRtcManager(context)
+    private val ringtonePlayer = CallRingtonePlayer(context)
 
     private val _callState = MutableStateFlow(ActiveCallUiState())
     val callState: StateFlow<ActiveCallUiState> = _callState.asStateFlow()
@@ -115,6 +116,12 @@ class CallCoordinatorViewModel(
             isSpeakerOn = isVideo,
             isLocalVideoEnabled = isVideo,
             isMinimized = false
+        )
+        // Ring + notify even if the app is backgrounded.
+        ringtonePlayer.startIncomingRingtone()
+        safeStartIncomingForegroundService(
+            title = session.callerName.ifBlank { session.callerNumber },
+            status = if (isVideo) "Panggilan video masuk…" else "Panggilan suara masuk…"
         )
         observeActiveCallDocument(session.id)
     }
@@ -191,6 +198,7 @@ class CallCoordinatorViewModel(
         val state = _callState.value
         if (state.phase != CallUiPhase.INCOMING_RINGING || state.callId.isBlank()) return
 
+        ringtonePlayer.stopRingtone()
         _callState.update { it.copy(phase = CallUiPhase.CONNECTING, isMinimized = false) }
         safeStartForegroundService(state.peerName, "Menghubungkan…")
 
@@ -236,6 +244,12 @@ class CallCoordinatorViewModel(
         }
     }
 
+    fun answerIncomingCall() {
+        val state = _callState.value
+        if (state.phase != CallUiPhase.INCOMING_RINGING || state.callId.isBlank()) return
+        acceptIncomingCall()
+    }
+
     fun declineOrEndCall() {
         val state = _callState.value
         if (state.phase == CallUiPhase.IDLE) return
@@ -247,6 +261,7 @@ class CallCoordinatorViewModel(
         }
 
         val callId = state.callId
+        ringtonePlayer.stopRingtone()
         recordCallHistoryIfNeeded(state, finalStatus)
         cleanupAndReset(null)
 
@@ -382,7 +397,16 @@ class CallCoordinatorViewModel(
         }
     }
 
+    private fun safeStartIncomingForegroundService(title: String, status: String) {
+        try {
+            CallForegroundService.startIncoming(context, title, status)
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to start incoming call notification: ${e.message}")
+        }
+    }
+
     private fun cleanupAndReset(error: String?) {
+        ringtonePlayer.stopRingtone()
         callSetupJob?.cancel()
         activeCallJob?.cancel()
         iceObserverJob?.cancel()
@@ -401,6 +425,7 @@ class CallCoordinatorViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        ringtonePlayer.stopRingtone()
         incomingWatchJob?.cancel()
         cleanupAndReset(null)
         webRtcManager.release()

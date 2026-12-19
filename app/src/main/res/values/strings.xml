@@ -69,6 +69,8 @@
     <!-- Notifications -->
     <string name="notification_channel_calls_name">Panggilan Aktif</string>
     <string name="notification_channel_calls_desc">Menjaga kualitas suara tetap stabil saat panggilan berlangsung</string>
+    <string name="notification_channel_incoming_name">Panggilan Masuk</string>
+    <string name="notification_channel_incoming_desc">Notifikasi panggilan masuk dengan nada dering dan getaran</string>
 
     <!-- In-App GitHub Updater -->
     <string name="update_section_title">Pembaruan Aplikasi (GitHub)</string>

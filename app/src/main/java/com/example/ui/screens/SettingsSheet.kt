@@ -56,6 +56,7 @@ import com.example.data.formatSixDigit
 import com.example.ui.components.IosSwitch
 import com.example.ui.components.ContinuousCornerShape
 import com.example.ui.components.SquircleMedium
+import com.example.ui.components.SquircleSmall
 import com.example.ui.components.lightweightLiquidGlass
 import com.example.ui.theme.AccentRed
 import com.example.ui.theme.LocalBitChordConfig

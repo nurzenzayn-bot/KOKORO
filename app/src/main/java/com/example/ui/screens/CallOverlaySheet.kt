@@ -87,8 +87,6 @@ import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
 
-private const val SLIDE_STIFFNESS = 195f
-
 /**
  * Full-screen Call Overlay using BitChord PlayerSheetMotion critically damped spring (stiffness = 195f).
  */

@@ -97,6 +97,7 @@ sequenceDiagram
 <!-- TIMELINE:START -->
 | Versi | Build | Tanggal (WIB) | Commit | Ringkasan Perubahan | Unduhan |
 | :--- | :---: | :--- | :---: | :--- | :---: |
+| [v1.0.7](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.7) | `7` | 19 Dec 2026, 14:13 WIB | `3341aa9` | Fix top header blur obscuring status/title area | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.7/KOKORO-v1.0.7-release.apk) |
 | [v1.0.6](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.6) | `6` | 19 Dec 2026, 13:32 WIB | `ee695f7` | Fix release build compile errors | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.6/KOKORO-v1.0.6-release.apk) |
 | [v1.0.3](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.3) | `3` | 19 Dec 2026, 01:41 WIB | `87147f0` | Pembaruan aplikasi | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.3/KOKORO-v1.0.3-release.apk) |
 | [v1.0.2](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.2) | `2` | 19 Dec 2026, 00:42 WIB | `00a3f28` | fix(build): resolve default_web_client_id dynamically, update CI workflow, and clean public docs | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.2/KOKORO-v1.0.2-release.apk) |

@@ -1,5 +1,10 @@
 # Riwayat Perubahan KOKORO
 
+## v1.0.6 (Build 6) — 19 Dec 2026, 13:32 WIB
+- **Commit:** `ee695f7`
+- **Perubahan:** Fix release build compile errors
+- **Artefak:** `KOKORO-v1.0.6-release.apk`
+
 ## v1.0.3 (Build 3) — 19 Dec 2026, 01:41 WIB
 - **Commit:** `87147f0`
 - **Perubahan:** Pembaruan aplikasi

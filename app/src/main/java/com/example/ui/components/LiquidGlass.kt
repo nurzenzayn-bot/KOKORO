@@ -23,6 +23,8 @@ import dev.chrisbanes.haze.hazeEffect
 
 /**
  * BitChord Liquid Glass modifiers.
+ * Calibration (per design ref): SURFACE_OPACITY=0.40, BLUR_RADIUS=16dp (8dp when lens active; lens not available in Haze),
+ * hairline 0.5dp, content color pure black/white.
  * Supports real-time Haze backdrop blur on API 31+ when dynamicBlur is enabled,
  * and falls back cleanly to solid surface + 0.5.dp hairline border when reduced blur is active.
  */

@@ -444,7 +444,7 @@ fun AuthenticatedHexaCallApp(
                         if (showFloatingNav) {
                             TopFadeBlur(
                                 hazeState = hazeState,
-                                height = 72.dp,
+                                height = 96.dp,
                                 modifier = Modifier.align(Alignment.TopCenter)
                             )
                             BottomFadeScrim(

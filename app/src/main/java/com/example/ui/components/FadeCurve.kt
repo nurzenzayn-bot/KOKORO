@@ -71,16 +71,17 @@ fun TopFadeBlur(
 ) {
     val config = LocalBitChordConfig.current
     val bg = MaterialTheme.colorScheme.background
+    // BitChord-style: stronger at top, then long smooth tail.
     val scrimBrush = rememberSmootherStepGradient(
         baseColor = bg,
-        startAlpha = 0.94f,
+        startAlpha = 0.96f,
         endAlpha = 0f,
         topToBottom = true
     )
 
     val canBlur = config.dynamicBlur && hazeState != null
     if (canBlur && hazeState != null) {
-        val tint = bg.copy(alpha = 0.20f)
+        val tint = bg.copy(alpha = 0.18f)
         Box(
             modifier = modifier
                 .fillMaxWidth()

@@ -71,8 +71,12 @@ data class GlassNavItem(
 private val NAV_BAR_GUTTER = 19.dp
 private val NAV_BAR_LIFT = 6.dp
 private val PILL_INSET = 4.dp
-private val TAB_ICON_SIZE = 26.dp
+private val TAB_ICON_SIZE = 28.dp
+private val TAB_VERTICAL_PADDING = 6.5.dp
+private val TAB_ICON_LABEL_GAP = 1.dp
 private val TAB_BAR_HEIGHT = 62.dp
+private val MINI_PLAYER_ARTWORK = 30.4.dp
+private val MINI_PLAYER_ARTWORK_RADIUS = 5.7.dp
 private const val STRETCH = 0.16f
 private const val SQUASH = 0.5f
 
@@ -154,8 +158,8 @@ fun MiniCallBar(
     ) {
         Box(
             modifier = Modifier
-                .size(30.4.dp)
-                .clip(ContinuousCornerShape(6.dp))
+                .size(MINI_PLAYER_ARTWORK)
+                .clip(ContinuousCornerShape(MINI_PLAYER_ARTWORK_RADIUS))
                 .background(config.iosGreen.copy(alpha = 0.22f)),
             contentAlignment = Alignment.Center
         ) {
@@ -250,7 +254,7 @@ fun GlassNavBar(
         modifier = modifier
             .fillMaxWidth()
             .height(TAB_BAR_HEIGHT)
-            .liquidGlass(hazeState = hazeState, shape = capsuleShape, surfaceOpacity = 0.44f)
+            .liquidGlass(hazeState = hazeState, shape = capsuleShape, surfaceOpacity = 0.40f)
             .padding(PILL_INSET)
     ) {
         val count = items.size.coerceAtLeast(1)
@@ -300,7 +304,8 @@ fun GlassNavBar(
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(vertical = TAB_VERTICAL_PADDING)
                     ) {
                         Box {
                             Icon(
@@ -332,7 +337,7 @@ fun GlassNavBar(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(1.dp))
+                        Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
                         Text(
                             text = item.label,
                             color = if (isSelected) {

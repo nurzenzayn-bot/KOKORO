@@ -61,7 +61,7 @@ class CallRingtonePlayer(private val context: Context) {
         vibrator!!.let { v ->
             val pattern = longArrayOf(0, 600, 200, 600)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createWaveform(pattern, 0, 0, null))
+                v.vibrate(VibrationEffect.createWaveform(pattern, 0))
             } else {
                 @Suppress("DEPRECATION")
                 v.vibrate(pattern, 0)

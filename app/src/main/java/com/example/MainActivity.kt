@@ -123,7 +123,8 @@ fun HexaCallAppRoot() {
 
     val user = currentUser
     // Handle full-screen incoming call intent from notification.
-    val isIncomingCall = intent?.getBooleanExtra(
+    val activity = context as? ComponentActivity
+    val isIncomingCall = activity?.intent?.getBooleanExtra(
         com.example.call.CallForegroundService.EXTRA_INCOMING_CALL, false
     ) == true
     if (user == null) {

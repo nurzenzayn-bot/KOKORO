@@ -76,14 +76,18 @@ import com.example.call.CallUiPhase
 import com.example.data.ChatMessage
 import com.example.data.formatSixDigit
 import com.example.ui.components.SquircleMedium
+import com.example.ui.components.SquircleSmall
 import com.example.ui.components.lightweightLiquidGlass
 import com.example.ui.components.liquidGlassRim
+import com.example.ui.components.PlayerSheetMotion
 import com.example.ui.theme.AccentRed
 import com.example.ui.theme.LocalBitChordConfig
 import org.webrtc.EglBase
 import org.webrtc.RendererCommon
 import org.webrtc.SurfaceViewRenderer
 import org.webrtc.VideoTrack
+
+private const val SLIDE_STIFFNESS = 195f
 
 /**
  * Full-screen Call Overlay using BitChord PlayerSheetMotion critically damped spring (stiffness = 195f).
@@ -112,11 +116,11 @@ fun CallOverlaySheet(
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(220)) + slideInVertically(
-            animationSpec = spring(dampingRatio = 1f, stiffness = 195f),
+            animationSpec = PlayerSheetMotion.slideSpec(),
             initialOffsetY = { it / 2 }
         ),
         exit = fadeOut(animationSpec = tween(180)) + slideOutVertically(
-            animationSpec = spring(dampingRatio = 1f, stiffness = 195f),
+            animationSpec = PlayerSheetMotion.slideSpec(),
             targetOffsetY = { it }
         )
     ) {
@@ -433,7 +437,7 @@ fun CallOverlaySheet(
                                                 color = if (isMine) Color.Black else Color.White,
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .clip(SquircleSmall)
                                                     .background(
                                                         if (isMine) config.iosGreen
                                                         else Color.White.copy(alpha = 0.16f)

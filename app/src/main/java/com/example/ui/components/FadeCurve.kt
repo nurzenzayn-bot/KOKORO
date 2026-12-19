@@ -12,8 +12,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.ui.theme.LocalBitChordConfig
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 private const val FADE_CURVE_STOPS = 16
+private val BLUR_MAX = 24.dp
+private val FADE_RUN = 16.dp
 
 /**
  * Perlin Smootherstep: 6t^5 - 15t^4 + 10t^3
@@ -49,6 +56,55 @@ fun rememberSmootherStepGradient(
             }
             Brush.verticalGradient(colorStops = reversed)
         }
+    }
+}
+
+/**
+ * BitChord-style progressive top blur (Haze) with a smooth alpha mask.
+ * Falls back to a simple scrim when blur is disabled/unavailable.
+ */
+@Composable
+fun TopFadeBlur(
+    hazeState: HazeState?,
+    height: Dp,
+    modifier: Modifier = Modifier
+) {
+    val config = LocalBitChordConfig.current
+    val bg = MaterialTheme.colorScheme.background
+    val scrimBrush = rememberSmootherStepGradient(
+        baseColor = bg,
+        startAlpha = 0.94f,
+        endAlpha = 0f,
+        topToBottom = true
+    )
+
+    val canBlur = config.dynamicBlur && hazeState != null
+    if (canBlur && hazeState != null) {
+        val tint = bg.copy(alpha = 0.20f)
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(height + FADE_RUN)
+                .hazeEffect(
+                    state = hazeState,
+                    style = HazeStyle(
+                        backgroundColor = bg,
+                        tint = HazeTint(tint),
+                        blurRadius = BLUR_MAX,
+                        noiseFactor = 0.02f
+                    )
+                )
+        ) {
+            // Soft tonal scrim on top of blur so status/title area stays readable.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(height + FADE_RUN)
+                    .background(scrimBrush)
+            )
+        }
+    } else {
+        TopFadeScrim(modifier = modifier, height = height)
     }
 }
 

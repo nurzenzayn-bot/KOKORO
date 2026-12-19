@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -53,6 +54,7 @@ import com.example.data.UpdateCheckState
 import com.example.data.UserProfile
 import com.example.data.formatSixDigit
 import com.example.ui.components.IosSwitch
+import com.example.ui.components.ContinuousCornerShape
 import com.example.ui.components.SquircleMedium
 import com.example.ui.components.lightweightLiquidGlass
 import com.example.ui.theme.AccentRed
@@ -82,7 +84,12 @@ fun SettingsSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        shape = ContinuousCornerShape(
+            topStart = androidx.compose.foundation.shape.CornerSize(28.dp),
+            topEnd = androidx.compose.foundation.shape.CornerSize(28.dp),
+            bottomEnd = androidx.compose.foundation.shape.CornerSize(0.dp),
+            bottomStart = androidx.compose.foundation.shape.CornerSize(0.dp)
+        )
     ) {
         Column(
             modifier = Modifier
@@ -267,7 +274,7 @@ fun SettingsSheet(
                     label = { Text("Repositori GitHub") },
                     placeholder = { Text(stringResource(R.string.update_repo_hint)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = SquircleSmall,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("settings_github_repo_input")

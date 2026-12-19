@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -69,6 +70,8 @@ import com.example.data.formatSixDigit
 import com.example.ui.components.SquircleMedium
 import com.example.ui.components.SquircleSmall
 import com.example.ui.components.lightweightLiquidGlass
+import com.example.ui.components.ContinuousCornerShape
+import com.example.ui.components.ContinuousCornerShape
 import com.example.ui.theme.AccentRed
 import com.example.ui.theme.LocalBitChordConfig
 import java.text.SimpleDateFormat
@@ -324,7 +327,14 @@ private fun ChatThreadView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .lightweightLiquidGlass(shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                .lightweightLiquidGlass(
+                    shape = ContinuousCornerShape(
+                        topStart = CornerSize(0.dp),
+                        topEnd = CornerSize(0.dp),
+                        bottomEnd = CornerSize(24.dp),
+                        bottomStart = CornerSize(24.dp)
+                    )
+                )
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

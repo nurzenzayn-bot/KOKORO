@@ -29,7 +29,7 @@ import dev.chrisbanes.haze.hazeEffect
 fun Modifier.liquidGlass(
     hazeState: HazeState?,
     shape: Shape,
-    surfaceOpacity: Float = 0.42f,
+    surfaceOpacity: Float = 0.40f,
     blurRadiusDp: Float = 16f
 ): Modifier = composed {
     val config = LocalBitChordConfig.current
@@ -37,6 +37,8 @@ fun Modifier.liquidGlass(
     val useDynamic = config.dynamicBlur && hazeState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     if (useDynamic && hazeState != null) {
+        // BitChord calibration: blur radius is the main softness control when lens refraction is unavailable.
+        val effectiveBlur = if (config.dynamicBlur) blurRadiusDp else 24f
         val tintColor = config.glassTintColor.copy(alpha = surfaceOpacity)
         this
             .clip(shape)
@@ -45,12 +47,13 @@ fun Modifier.liquidGlass(
                 style = HazeStyle(
                     backgroundColor = config.glassTintColor,
                     tint = HazeTint(tintColor),
-                    blurRadius = blurRadiusDp.dp,
+                    blurRadius = effectiveBlur.dp,
                     noiseFactor = 0.03f
                 )
             )
             .border(width = 0.5.dp, brush = rimBrush(config.isDark), shape = shape)
     } else {
+        // Fallback for reduceDynamicBlur / API < 31: solid surface + 0.5.dp hairline (per spec).
         this
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f), shape)

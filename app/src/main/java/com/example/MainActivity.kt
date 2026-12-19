@@ -68,7 +68,7 @@ import com.example.data.signOutUser
 import com.example.ui.components.BottomFadeScrim
 import com.example.ui.components.FloatingGlassNavContainer
 import com.example.ui.components.GlassNavItem
-import com.example.ui.components.TopFadeScrim
+import com.example.ui.components.TopFadeBlur
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CallOverlaySheet
 import com.example.ui.screens.ClaimNumberScreen
@@ -440,11 +440,12 @@ fun AuthenticatedHexaCallApp(
                             }
                         }
 
-                        // BitChord Progressive Top & 16-Stop Smootherstep Bottom Scrims
+                        // BitChord Progressive Top Blur & 16-Stop Smootherstep Bottom Scrim
                         if (showFloatingNav) {
-                            TopFadeScrim(
-                                modifier = Modifier.align(Alignment.TopCenter),
-                                height = 44.dp
+                            TopFadeBlur(
+                                hazeState = hazeState,
+                                height = 72.dp,
+                                modifier = Modifier.align(Alignment.TopCenter)
                             )
                             BottomFadeScrim(
                                 hasMiniCallBar = hasMiniCall,

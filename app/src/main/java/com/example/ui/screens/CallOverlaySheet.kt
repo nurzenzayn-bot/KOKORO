@@ -286,15 +286,16 @@ fun CallOverlaySheet(
                 )
 
                 if (callState.phase == CallUiPhase.CONNECTED) {
-                    val isReconnecting = callState.connectionQuality == com.example.call.CallConnectionQuality.RECONNECTING
+                    val (badgeColor, badgeText) = when (callState.connectionQuality) {
+                        com.example.call.CallConnectionQuality.GOOD -> config.iosGreen to "Koneksi stabil"
+                        com.example.call.CallConnectionQuality.CONNECTING -> Color(0xFFFFD60A) to "Menghubungkan media…"
+                        com.example.call.CallConnectionQuality.RECONNECTING -> AccentRed to "Menyambung ulang…"
+                    }
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(percent = 50))
-                            .background(
-                                if (isReconnecting) AccentRed.copy(alpha = 0.25f)
-                                else config.iosGreen.copy(alpha = 0.18f)
-                            )
+                            .background(badgeColor.copy(alpha = 0.22f))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -302,11 +303,11 @@ fun CallOverlaySheet(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(if (isReconnecting) AccentRed else config.iosGreen)
+                                .background(badgeColor)
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = if (isReconnecting) "Menyambung ulang…" else "Koneksi stabil",
+                            text = badgeText,
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White.copy(alpha = 0.92f)
                         )
@@ -398,7 +399,9 @@ fun CallOverlaySheet(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .lightweightLiquidGlass(shape = SquircleMedium)
+                            .clip(SquircleMedium)
+                            .background(Color(0xCC141416))
+                            .liquidGlassRim(SquircleMedium)
                             .padding(horizontal = 16.dp, vertical = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {

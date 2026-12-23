@@ -136,4 +136,25 @@ class ExampleUnitTest {
         assertEquals(listOf("a_c"), filterConversations(sample, "me", "999888").map { it.id })
         assertEquals(listOf("a_b"), filterConversations(sample, "me", "ketemu").map { it.id })
     }
+
+    @Test
+    fun turnConfig_validatesUrlsAndBuildsIceServers() {
+        assertTrue(com.example.call.TurnConfig.isValidTurnUrl("turn:turn.example.com:3478"))
+        assertTrue(com.example.call.TurnConfig.isValidTurnUrl("turns:relay.example.com:5349"))
+        org.junit.Assert.assertFalse(com.example.call.TurnConfig.isValidTurnUrl(""))
+        org.junit.Assert.assertFalse(com.example.call.TurnConfig.isValidTurnUrl("http://example.com"))
+        org.junit.Assert.assertFalse(com.example.call.TurnConfig.isValidTurnUrl("turn:bad host:3478"))
+
+        val stunOnly = com.example.call.TurnConfig.buildIceServers(com.example.call.TurnConfig())
+        assertEquals(com.example.call.TurnConfig.DEFAULT_STUN_URLS.size, stunOnly.size)
+
+        val withTurn = com.example.call.TurnConfig.buildIceServers(
+            com.example.call.TurnConfig(
+                url = "turn:turn.example.com:3478",
+                username = "kokoro",
+                credential = "secret"
+            )
+        )
+        assertEquals(com.example.call.TurnConfig.DEFAULT_STUN_URLS.size + 1, withTurn.size)
+    }
 }

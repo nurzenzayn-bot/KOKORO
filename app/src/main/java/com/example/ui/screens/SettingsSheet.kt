@@ -244,6 +244,150 @@ fun SettingsSheet(
                 )
             }
 
+            // Android 14+ Full-Screen Intent permission reminder
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val canFullScreen = remember(context) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val nm = context.getSystemService(android.app.NotificationManager::class.java)
+                    nm?.canUseFullScreenIntent() != false
+                } else true
+            }
+            if (!canFullScreen && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .lightweightLiquidGlass(shape = SquircleMedium)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Izin Layar Penuh Panggilan Masuk",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.W600,
+                        color = AccentRed
+                    )
+                    Text(
+                        text = "Aktifkan izin Full-Screen Intent agar panggilan masuk dapat muncul otomatis saat layar terkunci.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            val intent = android.content.Intent(
+                                android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT
+                            ).apply {
+                                data = android.net.Uri.parse("package:${context.packageName}")
+                                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            runCatching { context.startActivity(intent) }
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                    ) {
+                        Text("Buka Pengaturan Izin", fontWeight = FontWeight.W600)
+                    }
+                }
+            }
+
+            // Optional TURN Relay Server Configuration (for strict NAT / CGNAT networks)
+            var savedTurn by remember(context) { mutableStateOf(com.example.call.TurnConfig.load(context)) }
+            var turnUrl by remember { mutableStateOf(savedTurn.url) }
+            var turnUser by remember { mutableStateOf(savedTurn.username) }
+            var turnPass by remember { mutableStateOf(savedTurn.credential) }
+            var turnStatus by remember { mutableStateOf<String?>(null) }
+            var turnIsError by remember { mutableStateOf(false) }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .lightweightLiquidGlass(shape = SquircleMedium)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Server TURN (Opsional)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.W600
+                    )
+                    Text(
+                        text = if (savedTurn.isConfigured) "Aktif" else "STUN Saja",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (savedTurn.isConfigured) config.iosGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = "Isi jika panggilan sering gagal tersambung di jaringan seluler atau Wi-Fi kantor/kampus.",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = turnUrl,
+                    onValueChange = { turnUrl = it },
+                    label = { Text("TURN URL") },
+                    placeholder = { Text("turn:host:3478") },
+                    singleLine = true,
+                    shape = SquircleSmall,
+                    modifier = Modifier.fillMaxWidth().testTag("settings_turn_url_input")
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = turnUser,
+                        onValueChange = { turnUser = it },
+                        label = { Text("Username") },
+                        singleLine = true,
+                        shape = SquircleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = turnPass,
+                        onValueChange = { turnPass = it },
+                        label = { Text("Password") },
+                        singleLine = true,
+                        shape = SquircleSmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (!turnStatus.isNullOrBlank()) {
+                    Text(
+                        text = turnStatus.orEmpty(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (turnIsError) AccentRed else config.iosGreen
+                    )
+                }
+                Button(
+                    onClick = {
+                        val res = com.example.call.TurnConfig.save(
+                            context,
+                            com.example.call.TurnConfig(turnUrl, turnUser, turnPass)
+                        )
+                        if (res.isSuccess) {
+                            savedTurn = res.getOrDefault(com.example.call.TurnConfig())
+                            turnIsError = false
+                            turnStatus = if (savedTurn.isConfigured) "Konfigurasi TURN disimpan." else "TURN dinonaktifkan (kembali ke STUN)."
+                        } else {
+                            turnIsError = true
+                            turnStatus = res.exceptionOrNull()?.localizedMessage ?: "URL TURN tidak valid."
+                        }
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.fillMaxWidth().height(46.dp).testTag("settings_save_turn_button")
+                ) {
+                    Text("Simpan Konfigurasi TURN", fontWeight = FontWeight.W600)
+                }
+            }
+
             // GitHub Releases In-App Update Card
             Column(
                 modifier = Modifier

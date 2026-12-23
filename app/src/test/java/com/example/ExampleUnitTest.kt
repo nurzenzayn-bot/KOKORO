@@ -1,10 +1,16 @@
 package com.example
 
 import com.example.data.CallDirection
+import com.example.data.CallHistoryEntry
 import com.example.data.CallMediaType
+import com.example.data.ContactEntry
+import com.example.data.ConversationThread
 import com.example.data.GitHubUpdateChecker
 import com.example.data.buildConversationId
 import com.example.data.formatSixDigit
+import com.example.ui.screens.filterCallHistory
+import com.example.ui.screens.filterContacts
+import com.example.ui.screens.filterConversations
 import com.example.ui.screens.formatDurationShort
 import com.example.ui.screens.formatTimer
 import org.junit.Assert.assertEquals
@@ -77,5 +83,57 @@ class ExampleUnitTest {
         assertEquals("0 dtk", formatDurationShort(0L))
         assertEquals("45 dtk", formatDurationShort(45L))
         assertEquals("2m 5d", formatDurationShort(125L))
+    }
+
+    @Test
+    fun filterCallHistory_filtersMissedOnly() {
+        val sample = listOf(
+            CallHistoryEntry(id = "1", direction = "outgoing"),
+            CallHistoryEntry(id = "2", direction = "missed"),
+            CallHistoryEntry(id = "3", direction = "incoming")
+        )
+        assertEquals(3, filterCallHistory(sample, missedOnly = false).size)
+        assertEquals(listOf("2"), filterCallHistory(sample, missedOnly = true).map { it.id })
+    }
+
+    @Test
+    fun filterContacts_matchesNameOrSixDigitNumber() {
+        val sample = listOf(
+            ContactEntry(contactNumber = "123456", nickname = "Budi"),
+            ContactEntry(contactNumber = "654321", nickname = "Sari")
+        )
+        assertEquals(2, filterContacts(sample, "").size)
+        assertEquals(listOf("123456"), filterContacts(sample, "budi").map { it.contactNumber })
+        assertEquals(listOf("654321"), filterContacts(sample, "654 321").map { it.contactNumber })
+        assertTrue(filterContacts(sample, "xyz").isEmpty())
+    }
+
+    @Test
+    fun filterConversations_matchesPeerNameNumberOrLastMessage() {
+        val sample = listOf(
+            ConversationThread(
+                id = "a_b",
+                participantAUid = "me",
+                participantANumber = "111111",
+                participantAName = "Aku",
+                participantBUid = "b",
+                participantBNumber = "222333",
+                participantBName = "Andi",
+                lastMessageText = "Besok ketemu ya"
+            ),
+            ConversationThread(
+                id = "a_c",
+                participantAUid = "c",
+                participantANumber = "999888",
+                participantAName = "Dewi",
+                participantBUid = "me",
+                participantBNumber = "111111",
+                participantBName = "Aku",
+                lastMessageText = "Oke siap"
+            )
+        )
+        assertEquals(listOf("a_b"), filterConversations(sample, "me", "andi").map { it.id })
+        assertEquals(listOf("a_c"), filterConversations(sample, "me", "999888").map { it.id })
+        assertEquals(listOf("a_b"), filterConversations(sample, "me", "ketemu").map { it.id })
     }
 }

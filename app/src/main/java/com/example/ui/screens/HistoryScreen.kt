@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,23 +18,34 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallMissed
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,9 +71,13 @@ fun HistoryScreen(
     historyState: UiState<List<CallHistoryEntry>>,
     bottomInsetPadding: PaddingValues,
     onCallBack: (peerNumber: String, isVideo: Boolean) -> Unit,
-    onDeleteEntry: (historyId: String) -> Unit
+    onDeleteEntry: (historyId: String) -> Unit,
+    onClearAll: () -> Unit = {}
 ) {
     val config = LocalBitChordConfig.current
+    var showMissedOnly by remember { mutableStateOf(false) }
+    var showClearDialog by remember { mutableStateOf(false) }
+    val allItems = (historyState as? UiState.Success)?.data.orEmpty()
 
     Box(
         modifier = Modifier
@@ -74,12 +90,56 @@ fun HistoryScreen(
                 .widthIn(max = 600.dp)
                 .fillMaxSize()
         ) {
-            Text(
-                text = stringResource(R.string.tab_history),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.tab_history),
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (allItems.isNotEmpty()) {
+                    IconButton(
+                        onClick = { showClearDialog = true },
+                        modifier = Modifier.testTag("clear_all_history_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteSweep,
+                            contentDescription = "Hapus semua riwayat",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (allItems.isNotEmpty()) {
+                val missedCount = allItems.count { CallDirection.fromWire(it.direction) == CallDirection.MISSED }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    HistoryFilterChip(
+                        label = "Semua (${allItems.size})",
+                        selected = !showMissedOnly,
+                        onClick = { showMissedOnly = false },
+                        testTag = "history_filter_all"
+                    )
+                    HistoryFilterChip(
+                        label = "Tak Terjawab ($missedCount)",
+                        selected = showMissedOnly,
+                        accentColor = AccentRed,
+                        onClick = { showMissedOnly = true },
+                        testTag = "history_filter_missed"
+                    )
+                }
+            }
 
             when (historyState) {
                 is UiState.Loading -> {
@@ -98,12 +158,20 @@ fun HistoryScreen(
                     }
                 }
                 is UiState.Success -> {
-                    val items = historyState.data
+                    val items = filterCallHistory(historyState.data, showMissedOnly)
                     if (items.isEmpty()) {
                         EmptyBitChordState(
                             icon = Icons.Rounded.History,
-                            title = stringResource(R.string.empty_history_title),
-                            subtitle = stringResource(R.string.empty_history_subtitle)
+                            title = if (showMissedOnly && allItems.isNotEmpty()) {
+                                "Tidak Ada Panggilan Tak Terjawab"
+                            } else {
+                                stringResource(R.string.empty_history_title)
+                            },
+                            subtitle = if (showMissedOnly && allItems.isNotEmpty()) {
+                                "Semua panggilan masuk Anda terjawab dengan baik."
+                            } else {
+                                stringResource(R.string.empty_history_subtitle)
+                            }
                         )
                     } else {
                         LazyColumn(
@@ -111,7 +179,7 @@ fun HistoryScreen(
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
-                                top = 4.dp,
+                                top = 8.dp,
                                 bottom = bottomInsetPadding.calculateBottomPadding() + 16.dp
                             ),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -206,6 +274,72 @@ fun HistoryScreen(
             }
         }
     }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            shape = SquircleMedium,
+            title = { Text("Hapus Semua Riwayat?") },
+            text = { Text("Seluruh catatan panggilan keluar, masuk, dan tak terjawab akan dihapus permanen.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showClearDialog = false
+                        onClearAll()
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AccentRed,
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier.testTag("confirm_clear_history_button")
+                ) {
+                    Text("Hapus Semua")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun HistoryFilterChip(
+    label: String,
+    selected: Boolean,
+    accentColor: Color = MaterialTheme.colorScheme.primary,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .background(
+                if (selected) accentColor.copy(alpha = 0.18f)
+                else MaterialTheme.colorScheme.surfaceVariant
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .testTag(testTag)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.W700 else FontWeight.W500,
+            color = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+fun filterCallHistory(
+    items: List<CallHistoryEntry>,
+    missedOnly: Boolean
+): List<CallHistoryEntry> {
+    if (!missedOnly) return items
+    return items.filter { CallDirection.fromWire(it.direction) == CallDirection.MISSED }
 }
 
 @Composable

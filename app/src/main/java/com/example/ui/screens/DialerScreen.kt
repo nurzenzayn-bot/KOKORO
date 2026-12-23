@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -140,6 +142,29 @@ fun DialerScreen(
                             contentDescription = "Salin nomor",
                             tint = config.iosGreen,
                             modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                val context = androidx.compose.ui.platform.LocalContext.current
+                if (myNumber.length == 6) {
+                    IconButton(
+                        onClick = {
+                            val shareText = "Hubungi saya gratis di KOKORO (Suara, Video & Pesan) dengan ID 6-digit: ${formatSixDigit(myNumber)}"
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, shareText)
+                            }
+                            runCatching {
+                                context.startActivity(Intent.createChooser(sendIntent, "Bagikan Nomor KOKORO"))
+                            }
+                        },
+                        modifier = Modifier.testTag("share_my_number_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = "Bagikan nomor",
+                            tint = config.iosGreen
                         )
                     }
                 }

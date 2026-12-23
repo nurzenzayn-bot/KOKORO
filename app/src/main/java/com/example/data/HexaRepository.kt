@@ -334,6 +334,8 @@ class HexaRepository(
         val path = "users/$userId/callHistory"
         emitAll(
             db.collection("users").document(userId).collection("callHistory")
+                .orderBy("createdAt", com.google.firebase.firestore.Query.Direction.DESCENDING)
+                .limit(100)
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(CallHistoryEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -395,6 +397,29 @@ class HexaRepository(
         }
     }
 
+    suspend fun clearAllCallHistory(): Result<Int> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Belum login"))
+        val colPath = "users/$uid/callHistory"
+        return try {
+            val colRef = db.collection("users").document(uid).collection("callHistory")
+            val snap = colRef.get().await()
+            if (snap.isEmpty) return Result.success(0)
+            var deleted = 0
+            snap.documents.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { batch.delete(it.reference) }
+                batch.commit().await()
+                deleted += chunk.size
+            }
+            Result.success(deleted)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, colPath)
+            Result.failure(e)
+        }
+    }
+
     // --- MESSAGING ---
 
     fun observeConversations(userId: String): Flow<List<ConversationThread>> = flow {
@@ -402,6 +427,7 @@ class HexaRepository(
         emitAll(
             db.collection(path)
                 .whereArrayContains("participantUids", userId)
+                .limit(50)
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(ConversationThread::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -422,6 +448,7 @@ class HexaRepository(
         emitAll(
             db.collection("conversations").document(conversationId).collection("messages")
                 .whereArrayContains("participantUids", userId)
+                .limit(200)
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(ChatMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
@@ -524,6 +551,7 @@ class HexaRepository(
         emitAll(
             db.collection(path)
                 .whereArrayContains("participantUids", userId)
+                .limit(25)
                 .snapshots()
                 .map { snap ->
                     snap.toObjects(CallSession::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)

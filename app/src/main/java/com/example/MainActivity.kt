@@ -445,7 +445,8 @@ fun AuthenticatedHexaCallApp(
                                             }
                                         }
                                     },
-                                    onDeleteEntry = mainViewModel::deleteCallHistory
+                                    onDeleteEntry = mainViewModel::deleteCallHistory,
+                                    onClearAll = mainViewModel::clearAllCallHistory
                                 )
                                 2 -> ContactsScreen(
                                     contactsState = contactsState,
@@ -505,6 +506,9 @@ fun AuthenticatedHexaCallApp(
                                         launchWithCallPermissions(isVideo) {
                                             callViewModel.startOutgoingCall(activeProfile, peer, isVideo)
                                         }
+                                    },
+                                    onMessageCopied = {
+                                        mainViewModel.showToast("Pesan disalin ke papan klip")
                                     }
                                 )
                             }

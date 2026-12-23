@@ -24,9 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Videocam
@@ -79,6 +81,8 @@ fun ContactsScreen(
 ) {
     val config = LocalBitChordConfig.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val hasAnyContacts = (contactsState as? UiState.Success)?.data?.isNotEmpty() == true
 
     Box(
         modifier = Modifier
@@ -125,6 +129,38 @@ fun ContactsScreen(
                 }
             }
 
+            if (hasAnyContacts) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it.take(50) },
+                    placeholder = { Text("Cari nama atau 6 digit…") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(percent = 50),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Hapus pencarian",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testTag("contacts_search_input")
+                )
+            }
+
             when (contactsState) {
                 is UiState.Loading -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -142,15 +178,24 @@ fun ContactsScreen(
                     }
                 }
                 is UiState.Success -> {
-                    val contacts = contactsState.data
+                    val allContacts = contactsState.data
+                    val contacts = filterContacts(allContacts, searchQuery)
                     if (contacts.isEmpty()) {
                         EmptyBitChordState(
                             icon = Icons.Rounded.Contacts,
-                            title = stringResource(R.string.empty_contacts_title),
-                            subtitle = stringResource(R.string.empty_contacts_subtitle)
+                            title = if (allContacts.isNotEmpty() && searchQuery.isNotBlank()) {
+                                "Kontak Tidak Ditemukan"
+                            } else {
+                                stringResource(R.string.empty_contacts_title)
+                            },
+                            subtitle = if (allContacts.isNotEmpty() && searchQuery.isNotBlank()) {
+                                "Coba kata kunci nama atau nomor 6 digit lain."
+                            } else {
+                                stringResource(R.string.empty_contacts_subtitle)
+                            }
                         )
                     } else {
-                        val favorites = contacts.filter { it.favorite }
+                        val favorites = if (searchQuery.isBlank()) contacts.filter { it.favorite } else emptyList()
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
@@ -404,4 +449,17 @@ private fun AddContactDialog(
             }
         }
     )
+}
+
+fun filterContacts(
+    contacts: List<ContactEntry>,
+    query: String
+): List<ContactEntry> {
+    val clean = query.trim().lowercase()
+    if (clean.isEmpty()) return contacts
+    val digitsOnly = clean.filter { it.isDigit() }
+    return contacts.filter { contact ->
+        contact.nickname.lowercase().contains(clean) ||
+            (digitsOnly.isNotEmpty() && contact.contactNumber.contains(digitsOnly))
+    }
 }

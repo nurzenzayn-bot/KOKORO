@@ -97,6 +97,7 @@ sequenceDiagram
 <!-- TIMELINE:START -->
 | Versi | Build | Tanggal (WIB) | Commit | Ringkasan Perubahan | Unduhan |
 | :--- | :---: | :--- | :---: | :--- | :---: |
+| [v1.0.16](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.16) | `16` | 23 Dec 2026, 22:53 WIB | `2682e57` | Merge pull request #7 from nurzenzayn-bot/fix/send-message-permission-denied | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.16/KOKORO-v1.0.16-release.apk) |
 | [v1.0.15](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.15) | `15` | 23 Dec 2026, 22:21 WIB | `febe41e` | Merge pull request #6 from nurzenzayn-bot/feat/blocklist-and-badge | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.15/KOKORO-v1.0.15-release.apk) |
 | [v1.0.14](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.14) | `14` | 23 Dec 2026, 14:56 WIB | `49acbc1` | Merge pull request #5 from nurzenzayn-bot/fix/call-connect-and-contrast | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.14/KOKORO-v1.0.14-release.apk) |
 | [v1.0.12](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.12) | `12` | 23 Dec 2026, 13:32 WIB | `4ebbc3e` | Merge pull request #3 from nurzenzayn-bot/feat/search-filter-share | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.12/KOKORO-v1.0.12-release.apk) |

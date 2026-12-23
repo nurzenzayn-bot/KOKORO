@@ -1,5 +1,10 @@
 # Riwayat Perubahan KOKORO
 
+## v1.0.16 (Build 16) — 23 Dec 2026, 22:53 WIB
+- **Commit:** `2682e57`
+- **Perubahan:** Merge pull request #7 from nurzenzayn-bot/fix/send-message-permission-denied
+- **Artefak:** `KOKORO-v1.0.16-release.apk`
+
 ## v1.0.15 (Build 15) — 23 Dec 2026, 22:21 WIB
 - **Commit:** `febe41e`
 - **Perubahan:** Merge pull request #6 from nurzenzayn-bot/feat/blocklist-and-badge

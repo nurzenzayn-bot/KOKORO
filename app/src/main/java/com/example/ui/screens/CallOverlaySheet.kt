@@ -285,6 +285,34 @@ fun CallOverlaySheet(
                     fontWeight = FontWeight.W700
                 )
 
+                if (callState.phase == CallUiPhase.CONNECTED) {
+                    val isReconnecting = callState.connectionQuality == com.example.call.CallConnectionQuality.RECONNECTING
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(
+                                if (isReconnecting) AccentRed.copy(alpha = 0.25f)
+                                else config.iosGreen.copy(alpha = 0.18f)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (isReconnecting) AccentRed else config.iosGreen)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (isReconnecting) "Menyambung ulang…" else "Koneksi stabil",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.92f)
+                        )
+                    }
+                }
+
                 Spacer(Modifier.weight(1f))
 
                 // Local Video PiP

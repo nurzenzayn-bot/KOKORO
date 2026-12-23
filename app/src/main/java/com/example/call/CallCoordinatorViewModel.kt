@@ -31,6 +31,12 @@ enum class CallUiPhase {
     CONNECTED
 }
 
+enum class CallConnectionQuality {
+    CONNECTING,
+    GOOD,
+    RECONNECTING
+}
+
 data class ActiveCallUiState(
     val phase: CallUiPhase = CallUiPhase.IDLE,
     val callId: String = "",
@@ -44,6 +50,7 @@ data class ActiveCallUiState(
     val isLocalVideoEnabled: Boolean = false,
     val isMinimized: Boolean = false,
     val durationSeconds: Long = 0L,
+    val connectionQuality: CallConnectionQuality = CallConnectionQuality.CONNECTING,
     val errorMessage: String? = null
 )
 
@@ -112,6 +119,7 @@ class CallCoordinatorViewModel(
                 when (iceState) {
                     PeerConnection.IceConnectionState.CONNECTED,
                     PeerConnection.IceConnectionState.COMPLETED -> {
+                        _callState.update { it.copy(connectionQuality = CallConnectionQuality.GOOD) }
                         if (current.phase == CallUiPhase.CONNECTING || current.phase == CallUiPhase.OUTGOING_RINGING) {
                             onCallConnected()
                         }
@@ -131,6 +139,7 @@ class CallCoordinatorViewModel(
                     PeerConnection.IceConnectionState.DISCONNECTED -> {
                         // Brief disconnects can recover automatically; wait before treating as ended.
                         Log.w(TAG, "ICE connection disconnected for call ${current.callId}")
+                        _callState.update { it.copy(connectionQuality = CallConnectionQuality.RECONNECTING) }
                     }
                     else -> Unit
                 }

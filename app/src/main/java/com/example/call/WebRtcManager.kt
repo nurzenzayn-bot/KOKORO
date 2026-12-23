@@ -2,6 +2,7 @@ package com.example.call
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
@@ -70,6 +71,7 @@ class WebRtcManager(context: Context) {
     val iceConnectionState: StateFlow<PeerConnection.IceConnectionState> = _iceConnectionState.asStateFlow()
 
     private var onLocalIceCandidate: ((IceCandidate) -> Unit)? = null
+    private val iceLock = Any()
     private val pendingRemoteCandidates = mutableListOf<IceCandidate>()
     private var hasRemoteDescription = false
 
@@ -129,8 +131,11 @@ class WebRtcManager(context: Context) {
         withContext(Dispatchers.Default) {
             closePeerConnection()
             onLocalIceCandidate = onIceCandidateGenerated
-            hasRemoteDescription = false
-            pendingRemoteCandidates.clear()
+            synchronized(iceLock) {
+                hasRemoteDescription = false
+                pendingRemoteCandidates.clear()
+            }
+            _iceConnectionState.value = PeerConnection.IceConnectionState.NEW
 
             configureAudio(speakerOn)
 
@@ -224,14 +229,22 @@ class WebRtcManager(context: Context) {
         }
     }
 
-    fun enableLocalVideo(enabled: Boolean) {
-        val pc = peerConnection ?: return
-        val egl = _eglBase ?: return
-        val factory = peerConnectionFactory ?: return
+    fun enableLocalVideo(enabled: Boolean): Boolean {
+        val pc = peerConnection ?: return false
+        val egl = _eglBase ?: return false
+        val factory = peerConnectionFactory ?: return false
         if (enabled && localVideoTrack == null) {
+            // Mid-call addTrack requires SDP renegotiation which is not yet supported in signaling.
+            val hasRemote = synchronized(iceLock) { hasRemoteDescription }
+            if (hasRemote) {
+                Log.w(TAG, "Cannot attach new local video track mid-call without SDP renegotiation")
+                return false
+            }
             attachLocalVideo(pc, egl, factory)
+            return localVideoTrack != null
         } else {
             localVideoTrack?.setEnabled(enabled)
+            return localVideoTrack != null || !enabled
         }
     }
 
@@ -245,7 +258,35 @@ class WebRtcManager(context: Context) {
 
     fun setSpeakerphone(enabled: Boolean) {
         audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-        audioManager.isSpeakerphoneOn = enabled
+        applySpeakerRouting(enabled)
+    }
+
+    private fun applySpeakerRouting(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val devices = audioManager.availableCommunicationDevices
+            if (enabled) {
+                val speaker = devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+                if (speaker != null) {
+                    audioManager.setCommunicationDevice(speaker)
+                }
+            } else {
+                val preferred = devices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                        it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                }
+                if (preferred != null) {
+                    audioManager.setCommunicationDevice(preferred)
+                } else {
+                    audioManager.clearCommunicationDevice()
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.isSpeakerphoneOn = enabled
+        }
     }
 
     suspend fun createOffer(): String {
@@ -274,8 +315,7 @@ class WebRtcManager(context: Context) {
     suspend fun createAnswer(remoteOfferSdp: String): String {
         val pc = peerConnection ?: throw IllegalStateException("PeerConnection belum siap")
         setRemoteDescriptionSuspend(pc, SessionDescription(SessionDescription.Type.OFFER, remoteOfferSdp))
-        hasRemoteDescription = true
-        flushPendingIceCandidates()
+        flushPendingIceCandidates(markRemoteSet = true)
 
         val constraints = MediaConstraints().apply {
             mandatory.add(MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true"))
@@ -300,25 +340,38 @@ class WebRtcManager(context: Context) {
 
     suspend fun setRemoteAnswer(remoteAnswerSdp: String) {
         val pc = peerConnection ?: return
-        if (hasRemoteDescription) return
+        val alreadySet = synchronized(iceLock) { hasRemoteDescription }
+        if (alreadySet) return
         setRemoteDescriptionSuspend(pc, SessionDescription(SessionDescription.Type.ANSWER, remoteAnswerSdp))
-        hasRemoteDescription = true
-        flushPendingIceCandidates()
+        flushPendingIceCandidates(markRemoteSet = true)
     }
 
     fun addRemoteIceCandidate(sdpMid: String, sdpMLineIndex: Int, candidateStr: String) {
         val candidate = IceCandidate(sdpMid, sdpMLineIndex, candidateStr)
-        if (!hasRemoteDescription) {
-            pendingRemoteCandidates.add(candidate)
-        } else {
+        val shouldAddNow = synchronized(iceLock) {
+            if (!hasRemoteDescription) {
+                pendingRemoteCandidates.add(candidate)
+                false
+            } else {
+                true
+            }
+        }
+        if (shouldAddNow) {
             peerConnection?.addIceCandidate(candidate)
         }
     }
 
-    private fun flushPendingIceCandidates() {
+    private fun flushPendingIceCandidates(markRemoteSet: Boolean = false) {
         val pc = peerConnection ?: return
-        pendingRemoteCandidates.forEach { pc.addIceCandidate(it) }
-        pendingRemoteCandidates.clear()
+        val toFlush = synchronized(iceLock) {
+            if (markRemoteSet) {
+                hasRemoteDescription = true
+            }
+            val copy = pendingRemoteCandidates.toList()
+            pendingRemoteCandidates.clear()
+            copy
+        }
+        toFlush.forEach { pc.addIceCandidate(it) }
     }
 
     private suspend fun setLocalDescriptionSuspend(pc: PeerConnection, desc: SessionDescription) {
@@ -350,7 +403,7 @@ class WebRtcManager(context: Context) {
     private fun configureAudio(speakerOn: Boolean) {
         try {
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-            audioManager.isSpeakerphoneOn = speakerOn
+            applySpeakerRouting(speakerOn)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                     .setAudioAttributes(
@@ -370,8 +423,10 @@ class WebRtcManager(context: Context) {
 
     fun closePeerConnection() {
         onLocalIceCandidate = null
-        hasRemoteDescription = false
-        pendingRemoteCandidates.clear()
+        synchronized(iceLock) {
+            hasRemoteDescription = false
+            pendingRemoteCandidates.clear()
+        }
         _localVideoTrackFlow.value = null
         _remoteVideoTrackFlow.value = null
         _iceConnectionState.value = PeerConnection.IceConnectionState.CLOSED
@@ -399,10 +454,16 @@ class WebRtcManager(context: Context) {
         peerConnection = null
 
         try {
-            audioManager.isSpeakerphoneOn = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                audioManager.clearCommunicationDevice()
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = false
+            }
             audioManager.mode = AudioManager.MODE_NORMAL
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+                audioFocusRequest = null
             }
         } catch (_: Exception) {}
     }

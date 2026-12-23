@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Videocam
@@ -33,6 +34,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -258,16 +261,6 @@ fun ContactsScreen(
                                         )
                                     }
 
-                                    IconButton(
-                                        onClick = { onToggleFavorite(contact.contactNumber, !contact.favorite) }
-                                    ) {
-                                        Icon(
-                                            imageVector = if (contact.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                            contentDescription = "Favorit",
-                                            tint = if (contact.favorite) config.iosGreen else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
                                     IconButton(onClick = { onCallContact(contact.contactNumber, false) }) {
                                         Icon(
                                             imageVector = Icons.Rounded.Call,
@@ -284,20 +277,58 @@ fun ContactsScreen(
                                         )
                                     }
 
-                                    IconButton(onClick = { onMessageContact(contact.contactNumber) }) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.Chat,
-                                            contentDescription = "Kirim Pesan",
-                                            tint = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-
-                                    IconButton(onClick = { onDeleteContact(contact.contactNumber) }) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Hapus Kontak",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                    var menuExpanded by remember(contact.contactNumber) { mutableStateOf(false) }
+                                    Box {
+                                        IconButton(onClick = { menuExpanded = true }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.MoreVert,
+                                                contentDescription = "Menu lainnya",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        DropdownMenu(
+                                            expanded = menuExpanded,
+                                            onDismissRequest = { menuExpanded = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("Kirim Pesan") },
+                                                leadingIcon = {
+                                                    Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null)
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onMessageContact(contact.contactNumber)
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text(if (contact.favorite) "Hapus dari Favorit" else "Tambah ke Favorit") },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = if (contact.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                                        contentDescription = null,
+                                                        tint = if (contact.favorite) config.iosGreen else MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onToggleFavorite(contact.contactNumber, !contact.favorite)
+                                                }
+                                            )
+                                            DropdownMenuItem(
+                                                text = { Text("Hapus Kontak", color = AccentRed) },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.DeleteOutline,
+                                                        contentDescription = null,
+                                                        tint = AccentRed
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    onDeleteContact(contact.contactNumber)
+                                                }
+                                            )
+                                        }
                                     }
                                 }
                             }

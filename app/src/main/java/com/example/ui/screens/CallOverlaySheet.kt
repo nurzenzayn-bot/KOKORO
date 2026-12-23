@@ -123,7 +123,10 @@ fun CallOverlaySheet(
         )
     ) {
         BackHandler {
-            if (callState.phase == CallUiPhase.CONNECTED || callState.phase == CallUiPhase.OUTGOING_RINGING) {
+            if (callState.phase == CallUiPhase.CONNECTED ||
+                callState.phase == CallUiPhase.OUTGOING_RINGING ||
+                callState.phase == CallUiPhase.CONNECTING
+            ) {
                 onMinimize()
             }
         }
@@ -598,7 +601,13 @@ private fun WebRtcVideoRenderer(
 }
 
 fun formatTimer(seconds: Long): String {
-    val mins = seconds / 60L
-    val secs = seconds % 60L
-    return String.format("%02d:%02d", mins, secs)
+    val safe = seconds.coerceAtLeast(0L)
+    val hours = safe / 3600L
+    val mins = (safe % 3600L) / 60L
+    val secs = safe % 60L
+    return if (hours > 0L) {
+        String.format(java.util.Locale.ROOT, "%d:%02d:%02d", hours, mins, secs)
+    } else {
+        String.format(java.util.Locale.ROOT, "%02d:%02d", mins, secs)
+    }
 }

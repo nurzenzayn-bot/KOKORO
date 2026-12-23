@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -11,9 +12,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,11 +31,13 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.credentials.CredentialManager
@@ -54,6 +62,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.call.CallCoordinatorViewModel
+import com.example.call.CallForegroundService
 import com.example.call.CallUiPhase
 import com.example.data.GitHubUpdateChecker
 import com.example.data.HexaRepository
@@ -90,17 +99,43 @@ import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
+    private val pendingIncomingAction = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        consumeIncomingIntent(intent)
         setContent {
-            HexaCallAppRoot()
+            val action by pendingIncomingAction
+            HexaCallAppRoot(
+                incomingNotificationAction = action,
+                onConsumeIncomingAction = { pendingIncomingAction.value = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeIncomingIntent(intent)
+    }
+
+    private fun consumeIncomingIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(CallForegroundService.EXTRA_INCOMING_CALL, false) == true) {
+            val action = intent.getStringExtra(CallForegroundService.EXTRA_INCOMING_ACTION)
+                ?: CallForegroundService.INCOMING_ACTION_SHOW
+            pendingIncomingAction.value = action
+            intent.removeExtra(CallForegroundService.EXTRA_INCOMING_CALL)
+            intent.removeExtra(CallForegroundService.EXTRA_INCOMING_ACTION)
         }
     }
 }
 
 @Composable
-fun HexaCallAppRoot() {
+fun HexaCallAppRoot(
+    incomingNotificationAction: String? = null,
+    onConsumeIncomingAction: () -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -122,11 +157,6 @@ fun HexaCallAppRoot() {
     }
 
     val user = currentUser
-    // Handle full-screen incoming call intent from notification.
-    val activity = context as? ComponentActivity
-    val isIncomingCall = activity?.intent?.getBooleanExtra(
-        com.example.call.CallForegroundService.EXTRA_INCOMING_CALL, false
-    ) == true
     if (user == null) {
         HexaCallTheme(themeMode = "system", dynamicBlur = true) {
             AuthScreen(onAuthSuccess = {})
@@ -139,7 +169,8 @@ fun HexaCallAppRoot() {
                 onSignOut = {
                     signOutUser(credentialManager, scope)
                 },
-                showIncomingFromNotification = isIncomingCall
+                incomingNotificationAction = incomingNotificationAction,
+                onConsumeIncomingAction = onConsumeIncomingAction
             )
         }
     }
@@ -150,7 +181,8 @@ fun AuthenticatedHexaCallApp(
     currentUserId: String,
     firebaseUser: FirebaseUser,
     onSignOut: () -> Unit,
-    showIncomingFromNotification: Boolean = false
+    incomingNotificationAction: String? = null,
+    onConsumeIncomingAction: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val mainViewModel: MainViewModel = viewModel(
@@ -211,13 +243,6 @@ fun AuthenticatedHexaCallApp(
         callViewModel.updateCurrentProfile(profile)
     }
 
-    // When opened from a full-screen incoming call notification, auto-answer immediately if still ringing.
-    if (showIncomingFromNotification) {
-        LaunchedEffect(Unit) {
-            callViewModel.answerIncomingCall()
-        }
-    }
-
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(toastMsg, callState.errorMessage) {
         val msg = toastMsg ?: callState.errorMessage
@@ -265,13 +290,31 @@ fun AuthenticatedHexaCallApp(
         }
     }
 
+    // Handle incoming call notification actions safely without auto-answering on body/full-screen tap.
+    LaunchedEffect(incomingNotificationAction, callState.phase) {
+        when (incomingNotificationAction) {
+            CallForegroundService.INCOMING_ACTION_ACCEPT -> {
+                if (callState.phase == CallUiPhase.INCOMING_RINGING) {
+                    onConsumeIncomingAction()
+                    launchWithCallPermissions(callState.isVideoCall) {
+                        callViewModel.acceptIncomingCall()
+                    }
+                }
+            }
+            CallForegroundService.INCOMING_ACTION_SHOW -> {
+                callViewModel.setMinimized(false)
+                onConsumeIncomingAction()
+            }
+        }
+    }
+
     var isEditingNumber by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeChatPeer by remember { mutableStateOf<NumberRegistryEntry?>(null) }
 
     HexaCallTheme(themeMode = themeMode, dynamicBlur = dynamicBlur) {
-        when (profileState) {
+        when (val state = profileState) {
             is UiState.Loading -> {
                 Box(
                     modifier = Modifier
@@ -287,19 +330,32 @@ fun AuthenticatedHexaCallApp(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
-                        .safeDrawingPadding(),
+                        .safeDrawingPadding()
+                        .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    ClaimNumberScreen(
-                        state = claimState,
-                        currentSixDigitId = "",
-                        canCancel = false,
-                        onDigitClick = mainViewModel::onClaimDigitAppend,
-                        onBackspace = mainViewModel::onClaimBackspace,
-                        onRandomSuggest = mainViewModel::suggestRandomClaimNumber,
-                        onSubmit = { mainViewModel.submitClaimNumber("") {} },
-                        onCancel = {}
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = "Gagal memuat profil",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = state.message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        Button(onClick = mainViewModel::retryLoadProfile) {
+                            Text("Coba Lagi")
+                        }
+                    }
                 }
             }
             is UiState.Success -> {
@@ -528,12 +584,13 @@ fun AuthenticatedHexaCallApp(
                             onSendQuickMessage = { text ->
                                 if (callState.peerUid.isNotBlank() && callState.peerNumber.length == 6) {
                                     mainViewModel.sendMessageTo(
-                                        NumberRegistryEntry(
+                                        peerEntry = NumberRegistryEntry(
                                             sixDigitId = callState.peerNumber,
                                             ownerUid = callState.peerUid,
                                             displayName = callState.peerName.ifBlank { callState.peerNumber }
                                         ),
-                                        text
+                                        text = text,
+                                        selectConversation = false
                                     )
                                 }
                             }
@@ -547,6 +604,7 @@ fun AuthenticatedHexaCallApp(
                                 onDismiss = { showSettingsSheet = false },
                                 onChangeNumber = {
                                     showSettingsSheet = false
+                                    mainViewModel.resetClaimState()
                                     isEditingNumber = true
                                 },
                                 onThemeModeChange = { mode ->

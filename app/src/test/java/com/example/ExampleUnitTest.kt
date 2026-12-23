@@ -157,4 +157,13 @@ class ExampleUnitTest {
         )
         assertEquals(com.example.call.TurnConfig.DEFAULT_STUN_URLS.size + 1, withTurn.size)
     }
+
+    @Test
+    fun blockedNumbersStore_normalizesSixDigitNumbers() {
+        assertEquals("482910", com.example.data.BlockedNumbersStore.normalizeSixDigit("482 910"))
+        assertEquals("123456", com.example.data.BlockedNumbersStore.normalizeSixDigit("123-456"))
+        assertNull(com.example.data.BlockedNumbersStore.normalizeSixDigit("12345"))
+        assertNull(com.example.data.BlockedNumbersStore.normalizeSixDigit("1234567"))
+        assertNull(com.example.data.BlockedNumbersStore.normalizeSixDigit("abcdef"))
+    }
 }

@@ -388,6 +388,97 @@ fun SettingsSheet(
                 }
             }
 
+            // Blocked Numbers Card (local anti-spam protection)
+            var blockedList by remember(context) {
+                mutableStateOf(com.example.data.BlockedNumbersStore.ensureLoaded(context).sorted())
+            }
+            var blockInput by remember { mutableStateOf("") }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .lightweightLiquidGlass(shape = SquircleMedium)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Nomor Diblokir",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.W600
+                    )
+                    Text(
+                        text = "${blockedList.size} nomor",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (blockedList.isNotEmpty()) AccentRed else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = blockInput,
+                        onValueChange = { raw -> blockInput = raw.filter { it.isDigit() }.take(6) },
+                        placeholder = { Text("6 digit nomor") },
+                        singleLine = true,
+                        shape = SquircleSmall,
+                        modifier = Modifier.weight(1f).testTag("settings_block_number_input")
+                    )
+                    Button(
+                        onClick = {
+                            if (com.example.data.BlockedNumbersStore.block(context, blockInput)) {
+                                blockedList = com.example.data.BlockedNumbersStore.ensureLoaded(context).sorted()
+                                blockInput = ""
+                            }
+                        },
+                        enabled = blockInput.length == 6,
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = AccentRed.copy(alpha = 0.16f),
+                            contentColor = AccentRed
+                        ),
+                        modifier = Modifier.height(48.dp).testTag("settings_block_number_button")
+                    ) {
+                        Text("Blokir", fontWeight = FontWeight.W700)
+                    }
+                }
+                if (blockedList.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        blockedList.forEach { num ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(SquircleSmall)
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = formatSixDigit(num),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.W600,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                androidx.compose.material3.TextButton(
+                                    onClick = {
+                                        com.example.data.BlockedNumbersStore.unblock(context, num)
+                                        blockedList = com.example.data.BlockedNumbersStore.ensureLoaded(context).sorted()
+                                    }
+                                ) {
+                                    Text("Buka", color = config.iosGreen, fontWeight = FontWeight.W700)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // GitHub Releases In-App Update Card
             Column(
                 modifier = Modifier

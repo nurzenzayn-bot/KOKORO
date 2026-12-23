@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Contacts
@@ -357,6 +358,28 @@ fun ContactsScreen(
                                                 onClick = {
                                                     menuExpanded = false
                                                     onToggleFavorite(contact.contactNumber, !contact.favorite)
+                                                }
+                                            )
+                                            val contactContext = androidx.compose.ui.platform.LocalContext.current
+                                            val isBlocked = remember(contact.contactNumber, menuExpanded) {
+                                                com.example.data.BlockedNumbersStore.isBlocked(contactContext, contact.contactNumber)
+                                            }
+                                            DropdownMenuItem(
+                                                text = { Text(if (isBlocked) "Buka Blokir" else "Blokir Nomor") },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Block,
+                                                        contentDescription = null,
+                                                        tint = if (isBlocked) config.iosGreen else MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    if (isBlocked) {
+                                                        com.example.data.BlockedNumbersStore.unblock(contactContext, contact.contactNumber)
+                                                    } else {
+                                                        com.example.data.BlockedNumbersStore.block(contactContext, contact.contactNumber)
+                                                    }
                                                 }
                                             )
                                             DropdownMenuItem(

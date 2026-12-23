@@ -110,6 +110,18 @@ fun CallOverlaySheet(
     val visible = callState.phase != CallUiPhase.IDLE && !callState.isMinimized
     var showQuickChat by remember(callState.callId) { mutableStateOf(false) }
     var quickDraft by remember(callState.callId) { mutableStateOf("") }
+    val view = androidx.compose.ui.platform.LocalView.current
+
+    DisposableEffect(visible, callState.phase) {
+        val shouldKeepOn = visible && callState.phase != CallUiPhase.IDLE
+        val previous = view.keepScreenOn
+        if (shouldKeepOn) {
+            view.keepScreenOn = true
+        }
+        onDispose {
+            view.keepScreenOn = previous
+        }
+    }
 
     AnimatedVisibility(
         visible = visible,

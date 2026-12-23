@@ -379,6 +379,17 @@ class MainViewModel(
         }
     }
 
+    fun clearAllCallHistory() {
+        viewModelScope.launch {
+            val res = repository.clearAllCallHistory()
+            if (res.isSuccess) {
+                _toastMessage.value = "Riwayat panggilan dibersihkan"
+            } else {
+                _toastMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Gagal membersihkan riwayat"
+            }
+        }
+    }
+
     // --- MESSAGING ---
 
     fun openConversation(conversationId: String?) {

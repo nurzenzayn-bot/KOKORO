@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -54,8 +58,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -87,10 +95,13 @@ fun MessagesScreen(
     onStartChatByNumber: (String) -> Unit,
     onCloseThread: () -> Unit,
     onSendMessage: (NumberRegistryEntry, String) -> Unit,
-    onCallPeer: (NumberRegistryEntry, isVideo: Boolean) -> Unit
+    onCallPeer: (NumberRegistryEntry, isVideo: Boolean) -> Unit,
+    onMessageCopied: () -> Unit = {}
 ) {
     val config = LocalBitChordConfig.current
     var showNewChatDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val hasAnyThreads = (conversationsState as? UiState.Success)?.data?.isNotEmpty() == true
 
     if (activePeer != null) {
         BackHandler { onCloseThread() }
@@ -100,7 +111,8 @@ fun MessagesScreen(
             messagesState = messagesState,
             onBack = onCloseThread,
             onSend = { text -> onSendMessage(activePeer, text) },
-            onCall = { isVideo -> onCallPeer(activePeer, isVideo) }
+            onCall = { isVideo -> onCallPeer(activePeer, isVideo) },
+            onMessageCopied = onMessageCopied
         )
         return
     }
@@ -150,6 +162,38 @@ fun MessagesScreen(
                 }
             }
 
+            if (hasAnyThreads) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it.take(50) },
+                    placeholder = { Text("Cari nama, nomor, atau pesan…") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(percent = 50),
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Hapus pencarian",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testTag("messages_search_input")
+                )
+            }
+
             when (conversationsState) {
                 is UiState.Loading -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -167,12 +211,21 @@ fun MessagesScreen(
                     }
                 }
                 is UiState.Success -> {
-                    val threads = conversationsState.data
+                    val allThreads = conversationsState.data
+                    val threads = filterConversations(allThreads, currentUserId, searchQuery)
                     if (threads.isEmpty()) {
                         EmptyBitChordState(
                             icon = Icons.AutoMirrored.Rounded.Chat,
-                            title = stringResource(R.string.empty_messages_title),
-                            subtitle = stringResource(R.string.empty_messages_subtitle)
+                            title = if (allThreads.isNotEmpty() && searchQuery.isNotBlank()) {
+                                "Percakapan Tidak Ditemukan"
+                            } else {
+                                stringResource(R.string.empty_messages_title)
+                            },
+                            subtitle = if (allThreads.isNotEmpty() && searchQuery.isNotBlank()) {
+                                "Coba kata kunci atau nomor 6 digit lain."
+                            } else {
+                                stringResource(R.string.empty_messages_subtitle)
+                            }
                         )
                     } else {
                         LazyColumn(
@@ -294,6 +347,7 @@ fun MessagesScreen(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ChatThreadView(
     currentUserId: String,
@@ -301,9 +355,13 @@ private fun ChatThreadView(
     messagesState: UiState<List<ChatMessage>>,
     onBack: () -> Unit,
     onSend: (String) -> Unit,
-    onCall: (isVideo: Boolean) -> Unit
+    onCall: (isVideo: Boolean) -> Unit,
+    onMessageCopied: () -> Unit = {}
 ) {
     val config = LocalBitChordConfig.current
+    val haptics = LocalHapticFeedback.current
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
@@ -402,6 +460,14 @@ private fun ChatThreadView(
                                 if (isMine) config.iosGreen
                                 else MaterialTheme.colorScheme.surfaceVariant
                             )
+                            .combinedClickable(
+                                onClick = {},
+                                onLongClick = {
+                                    clipboard.setText(AnnotatedString(msg.text))
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onMessageCopied()
+                                }
+                            )
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Text(
@@ -468,5 +534,23 @@ private fun ChatThreadView(
                 )
             }
         }
+    }
+}
+
+fun filterConversations(
+    threads: List<ConversationThread>,
+    currentUserId: String,
+    query: String
+): List<ConversationThread> {
+    val clean = query.trim().lowercase()
+    if (clean.isEmpty()) return threads
+    val digitsOnly = clean.filter { it.isDigit() }
+    return threads.filter { thread ->
+        val isA = thread.participantAUid == currentUserId
+        val peerName = if (isA) thread.participantBName else thread.participantAName
+        val peerNumber = if (isA) thread.participantBNumber else thread.participantANumber
+        peerName.lowercase().contains(clean) ||
+            thread.lastMessageText.lowercase().contains(clean) ||
+            (digitsOnly.isNotEmpty() && peerNumber.contains(digitsOnly))
     }
 }

@@ -82,7 +82,7 @@ jobs:
             echo "STORE_PASSWORD=$SECRET_STORE_PASSWORD" >> "$GITHUB_ENV"
             echo "KEY_PASSWORD=$SECRET_KEY_PASSWORD" >> "$GITHUB_ENV"
           else
-            echo "::warning::UPLOAD_KEYSTORE_BASE64 belum diset di Repository Secrets. Membuat keystore rilis sementara untuk build APK Release."
+            echo "::warning::UPLOAD_KEYSTORE_BASE64 belum diset di Repository Secrets. Membuat keystore rilis sementara — APK dari build ini TIDAK bisa di-install menimpa versi sebelumnya karena signature berbeda!"
             CI_PASS="kokoro-release-ci"
             keytool -genkeypair -v \
               -keystore "$KEYSTORE_FILE" \
@@ -97,6 +97,9 @@ jobs:
 
       - name: Ensure Gradle Wrapper Executable
         run: chmod +x ./gradlew
+
+      - name: Run Unit Tests
+        run: ./gradlew :app:testDebugUnitTest
 
       - name: Build Release APK
         run: |
@@ -133,7 +136,7 @@ jobs:
           git add README.md CHANGELOG.md
           if ! git diff --cached --quiet; then
             git commit -m "chore(release): catat timeline ${{ steps.meta.outputs.tag }} [skip ci]"
-            git push origin HEAD:${{ github.ref_name }} || true
+            git push origin HEAD:${{ github.ref_name }}
           fi
 
       - name: Upload Build Artifact

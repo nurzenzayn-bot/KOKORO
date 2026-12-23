@@ -1,5 +1,10 @@
 # Riwayat Perubahan KOKORO
 
+## v1.0.12 (Build 12) — 23 Dec 2026, 13:32 WIB
+- **Commit:** `4ebbc3e`
+- **Perubahan:** Merge pull request #3 from nurzenzayn-bot/feat/search-filter-share
+- **Artefak:** `KOKORO-v1.0.12-release.apk`
+
 ## v1.0.11 (Build 11) — 23 Dec 2026, 11:41 WIB
 - **Commit:** `1622459`
 - **Perubahan:** Merge pull request #2 from nurzenzayn-bot/fix/ci-jdk21

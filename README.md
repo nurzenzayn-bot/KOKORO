@@ -97,6 +97,7 @@ sequenceDiagram
 <!-- TIMELINE:START -->
 | Versi | Build | Tanggal (WIB) | Commit | Ringkasan Perubahan | Unduhan |
 | :--- | :---: | :--- | :---: | :--- | :---: |
+| [v1.0.12](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.12) | `12` | 23 Dec 2026, 13:32 WIB | `4ebbc3e` | Merge pull request #3 from nurzenzayn-bot/feat/search-filter-share | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.12/KOKORO-v1.0.12-release.apk) |
 | [v1.0.11](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.11) | `11` | 23 Dec 2026, 11:41 WIB | `1622459` | Merge pull request #2 from nurzenzayn-bot/fix/ci-jdk21 | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.11/KOKORO-v1.0.11-release.apk) |
 | [v1.0.9](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.9) | `9` | 19 Dec 2026, 14:45 WIB | `3f3fa04` | Fix incoming call build errors | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.9/KOKORO-v1.0.9-release.apk) |
 | [v1.0.7](https://github.com/nurzenzayn-bot/KOKORO/releases/tag/v1.0.7) | `7` | 19 Dec 2026, 14:13 WIB | `3341aa9` | Fix top header blur obscuring status/title area | [APK Release](https://github.com/nurzenzayn-bot/KOKORO/releases/download/v1.0.7/KOKORO-v1.0.7-release.apk) |

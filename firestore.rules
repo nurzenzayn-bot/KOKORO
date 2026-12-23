@@ -289,7 +289,13 @@ service cloud.firestore {
 
     // --- 4. DIRECT MESSAGING THREADS ---
     match /conversations/{conversationId} {
-      allow get: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().participantUids;
+      allow get: if isSignedIn() && isValidId(conversationId) &&
+                    (
+                      (resource == null &&
+                       (conversationId.matches('^' + request.auth.uid + '_.+$') ||
+                        conversationId.matches('^.+_' + request.auth.uid + '$'))) ||
+                      (resource != null && request.auth.uid in existing().participantUids)
+                    );
       allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
 
       allow create: if isSignedIn() &&

@@ -279,6 +279,10 @@ test("Direct messaging threads and messages enforce participant isolation", asyn
   const convId = `${ALICE_UID}_${BOB_UID}`;
   const now = new Date(Date.now() - 2000);
 
+  // Before the first message, participants may check non-existent convId; outsiders cannot.
+  await assertSucceeds(alice.collection("conversations").doc(convId).get());
+  await assertFails(eve.collection("conversations").doc(convId).get());
+
   await assertSucceeds(
     alice.collection("conversations").doc(convId).set({
       participantUids: [ALICE_UID, BOB_UID],

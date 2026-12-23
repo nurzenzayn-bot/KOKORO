@@ -10,6 +10,7 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -473,6 +474,15 @@ class HexaRepository(
         val trimmed = text.trim().take(1000)
         if (trimmed.isEmpty()) return Result.failure(IllegalArgumentException("Pesan tidak boleh kosong"))
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Belum login"))
+        if (peerEntry.ownerUid.isBlank()) return Result.failure(IllegalArgumentException("ID penerima tidak valid"))
+        if (uid == peerEntry.ownerUid) return Result.failure(IllegalArgumentException("Tidak bisa mengirim pesan ke nomor sendiri"))
+        if (!myProfile.sixDigitId.matches(Regex("^[0-9]{6}$"))) {
+            return Result.failure(IllegalArgumentException("Nomor 6-digit Anda belum aktif"))
+        }
+        if (!peerEntry.sixDigitId.matches(Regex("^[0-9]{6}$"))) {
+            return Result.failure(IllegalArgumentException("Nomor 6-digit tujuan tidak valid"))
+        }
+
         val convId = buildConversationId(uid, peerEntry.ownerUid)
         val convRef = db.collection("conversations").document(convId)
         val msgRef = convRef.collection("messages").document()
@@ -481,60 +491,87 @@ class HexaRepository(
             val isMeFirst = uid <= peerEntry.ownerUid
             val pAUid = if (isMeFirst) uid else peerEntry.ownerUid
             val pANum = if (isMeFirst) myProfile.sixDigitId else peerEntry.sixDigitId
-            val pAName = if (isMeFirst) myProfile.displayName else peerEntry.displayName
+            val pAName = (if (isMeFirst) myProfile.displayName else peerEntry.displayName)
+                .trim().ifBlank { pANum }.take(50)
             val pBUid = if (isMeFirst) peerEntry.ownerUid else uid
             val pBNum = if (isMeFirst) peerEntry.sixDigitId else myProfile.sixDigitId
-            val pBName = if (isMeFirst) peerEntry.displayName else myProfile.displayName
+            val pBName = (if (isMeFirst) peerEntry.displayName else myProfile.displayName)
+                .trim().ifBlank { pBNum }.take(50)
 
-            val existing = convRef.get().await()
-            val batch = db.batch()
-
-            if (existing.exists()) {
-                batch.update(
-                    convRef,
-                    mapOf(
-                        "participantANumber" to pANum,
-                        "participantAName" to pAName.take(50),
-                        "participantBNumber" to pBNum,
-                        "participantBName" to pBName.take(50),
-                        "lastMessageText" to trimmed,
-                        "lastSenderUid" to uid,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            } else {
-                batch.set(
-                    convRef,
-                    mapOf(
-                        "participantUids" to listOf(pAUid, pBUid),
-                        "participantAUid" to pAUid,
-                        "participantANumber" to pANum,
-                        "participantAName" to pAName.take(50),
-                        "participantBUid" to pBUid,
-                        "participantBNumber" to pBNum,
-                        "participantBName" to pBName.take(50),
-                        "lastMessageText" to trimmed,
-                        "lastSenderUid" to uid,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
-                )
-            }
-
-            batch.set(
-                msgRef,
-                mapOf(
-                    "senderUid" to uid,
-                    "senderNumber" to myProfile.sixDigitId,
-                    "recipientUid" to peerEntry.ownerUid,
-                    "participantUids" to listOf(pAUid, pBUid),
-                    "text" to trimmed,
-                    "messageType" to if (messageType == "call_invite") "call_invite" else "text",
-                    "createdAt" to FieldValue.serverTimestamp()
-                )
+            val msgPayload = mapOf(
+                "senderUid" to uid,
+                "senderNumber" to myProfile.sixDigitId,
+                "recipientUid" to peerEntry.ownerUid,
+                "participantUids" to listOf(pAUid, pBUid),
+                "text" to trimmed,
+                "messageType" to if (messageType == "call_invite") "call_invite" else "text",
+                "createdAt" to FieldValue.serverTimestamp()
             )
 
-            batch.commit().await()
+            val updatePayload = mapOf(
+                "participantANumber" to pANum,
+                "participantAName" to pAName,
+                "participantBNumber" to pBNum,
+                "participantBName" to pBName,
+                "lastMessageText" to trimmed,
+                "lastSenderUid" to uid,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+
+            val createPayload = mapOf(
+                "participantUids" to listOf(pAUid, pBUid),
+                "participantAUid" to pAUid,
+                "participantANumber" to pANum,
+                "participantAName" to pAName,
+                "participantBUid" to pBUid,
+                "participantBNumber" to pBNum,
+                "participantBName" to pBName,
+                "lastMessageText" to trimmed,
+                "lastSenderUid" to uid,
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+
+            // Deployed rules may deny get() when the conversation doc does not exist yet (resource == null).
+            val convExists = try {
+                convRef.get().await().exists()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) false else throw e
+            }
+
+            suspend fun commitUpdate() {
+                val batch = db.batch()
+                batch.update(convRef, updatePayload)
+                batch.set(msgRef, msgPayload)
+                batch.commit().await()
+            }
+
+            suspend fun commitCreate() {
+                val batch = db.batch()
+                batch.set(convRef, createPayload)
+                batch.set(msgRef, msgPayload)
+                batch.commit().await()
+            }
+
+            if (convExists) {
+                commitUpdate()
+            } else {
+                try {
+                    commitCreate()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: FirebaseFirestoreException) {
+                    // Handle race or previously-existing doc where get() was denied.
+                    if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                        commitUpdate()
+                    } else {
+                        throw e
+                    }
+                }
+            }
+
             Result.success(convId)
         } catch (e: CancellationException) {
             throw e

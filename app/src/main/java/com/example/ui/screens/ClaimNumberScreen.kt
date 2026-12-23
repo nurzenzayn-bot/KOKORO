@@ -32,7 +32,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -332,54 +331,36 @@ fun ClaimNumberScreen(
 
             Spacer(Modifier.height(22.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            val canSubmit = state.digits.length == 6 &&
+                state.availability == AvailabilityStatus.AVAILABLE &&
+                !state.isSubmitting
+
+            Button(
+                onClick = onSubmit,
+                enabled = canSubmit,
+                shape = RoundedCornerShape(percent = 50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = config.iosGreen,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .liquidGlassRim(RoundedCornerShape(percent = 50))
+                    .testTag("claim_submit_button")
             ) {
-                OutlinedButton(
-                    onClick = onRandomSuggest,
-                    shape = RoundedCornerShape(percent = 50),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.claim_random_button),
-                        fontWeight = FontWeight.W600
+                if (state.isSubmitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
-                }
-
-                val canSubmit = state.digits.length == 6 &&
-                    state.availability == AvailabilityStatus.AVAILABLE &&
-                    !state.isSubmitting
-
-                Button(
-                    onClick = onSubmit,
-                    enabled = canSubmit,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = config.iosGreen,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .height(52.dp)
-                        .liquidGlassRim(RoundedCornerShape(percent = 50))
-                        .testTag("claim_submit_button")
-                ) {
-                    if (state.isSubmitting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(R.string.claim_confirm_button),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.W700
-                        )
-                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.claim_confirm_button),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.W700
+                    )
                 }
             }
         }

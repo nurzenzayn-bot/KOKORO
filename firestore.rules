@@ -248,7 +248,8 @@ service cloud.firestore {
                        incoming().keys().hasAll(['callerUid', 'callerNumber', 'callerName', 'calleeUid', 'calleeNumber', 'calleeName', 'participantUids', 'callType', 'status', 'sdpOffer', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['callerUid', 'callerNumber', 'callerName', 'calleeUid', 'calleeNumber', 'calleeName', 'participantUids', 'callType', 'status', 'sdpOffer', 'sdpAnswer', 'createdAt', 'updatedAt']) &&
                        isValidCallDoc(incoming()) &&
-                       exists(/databases/$(database)/documents/numberRegistry/$(incoming().calleeNumber));
+                       exists(/databases/$(database)/documents/numberRegistry/$(incoming().calleeNumber)) &&
+                       get(/databases/$(database)/documents/numberRegistry/$(incoming().calleeNumber)).data.ownerUid == incoming().calleeUid;
 
       allow update: if isSignedIn() &&
                        isValidId(callId) &&

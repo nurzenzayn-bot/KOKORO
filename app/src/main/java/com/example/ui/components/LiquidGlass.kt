@@ -40,7 +40,6 @@ fun Modifier.liquidGlass(
 
     if (useDynamic && hazeState != null) {
         // BitChord calibration: blur radius is the main softness control when lens refraction is unavailable.
-        val effectiveBlur = if (config.dynamicBlur) blurRadiusDp else 24f
         val tintColor = config.glassTintColor.copy(alpha = surfaceOpacity)
         this
             .clip(shape)
@@ -49,7 +48,7 @@ fun Modifier.liquidGlass(
                 style = HazeStyle(
                     backgroundColor = config.glassTintColor,
                     tint = HazeTint(tintColor),
-                    blurRadius = effectiveBlur.dp,
+                    blurRadius = blurRadiusDp.dp,
                     noiseFactor = 0.03f
                 )
             )

@@ -201,6 +201,24 @@ test("WebRTC call signaling enforces participant membership, callee existence, a
     })
   );
 
+  // Spoofing calleeUid that does not match numberRegistry/{calleeNumber}.ownerUid is rejected
+  await assertFails(
+    alice.collection("calls").doc("call_spoof").set({
+      callerUid: ALICE_UID,
+      callerNumber: ALICE_NUM,
+      callerName: "Alice",
+      calleeUid: EVE_UID,
+      calleeNumber: BOB_NUM,
+      calleeName: "Bob",
+      participantUids: [ALICE_UID, EVE_UID],
+      callType: "audio",
+      status: "ringing",
+      sdpOffer: "v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\n",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
   // Filtered participant query succeeds; unfiltered query fails
   await assertSucceeds(
     bob.collection("calls").where("participantUids", "array-contains", BOB_UID).get()

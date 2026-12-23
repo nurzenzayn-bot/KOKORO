@@ -55,18 +55,31 @@ class MainViewModel(
     private val updateChecker: GitHubUpdateChecker
 ) : ViewModel() {
 
-    val userProfile: StateFlow<UiState<UserProfile?>> = repository.observeUserProfile(currentUserId)
-        .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
-        .catch { error ->
-            val root = error.unwrapFirestoreException()
-            Log.w(TAG, "Error observing profile", root)
-            emit(UiState.Error(root.localizedMessage ?: "Gagal memuat profil"))
+    private val _profileReloadTrigger = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val userProfile: StateFlow<UiState<UserProfile?>> = _profileReloadTrigger
+        .flatMapLatest {
+            repository.observeUserProfile(currentUserId)
+                .map<UserProfile?, UiState<UserProfile?>> { UiState.Success(it) }
+                .catch { error ->
+                    val root = error.unwrapFirestoreException()
+                    Log.w(TAG, "Error observing profile", root)
+                    emit(UiState.Error(root.localizedMessage ?: "Gagal memuat profil"))
+                }
         }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = UiState.Loading
         )
+
+    fun retryLoadProfile() {
+        viewModelScope.launch {
+            repository.ensureUserProfile(firebaseUser)
+            _profileReloadTrigger.update { it + 1 }
+        }
+    }
 
     val contacts: StateFlow<UiState<List<ContactEntry>>> = repository.observeContacts(currentUserId)
         .map<List<ContactEntry>, UiState<List<ContactEntry>>> { UiState.Success(it) }
@@ -249,6 +262,11 @@ class MainViewModel(
         }
     }
 
+    fun resetClaimState() {
+        claimCheckJob?.cancel()
+        _claimState.value = ClaimNumberUiState()
+    }
+
     fun submitClaimNumber(oldNumber: String, onSuccess: () -> Unit) {
         val digits = _claimState.value.digits
         if (digits.length != 6) {
@@ -271,11 +289,13 @@ class MainViewModel(
                 _toastMessage.value = "Nomor $digits berhasil diklaim"
                 onSuccess()
             } else {
+                val msg = result.exceptionOrNull()?.localizedMessage ?: "Gagal mengklaim nomor"
+                val isTakenError = msg.contains("sudah digunakan", ignoreCase = true)
                 _claimState.update {
                     it.copy(
                         isSubmitting = false,
-                        availability = AvailabilityStatus.TAKEN,
-                        errorMessage = result.exceptionOrNull()?.localizedMessage ?: "Gagal mengklaim nomor"
+                        availability = if (isTakenError) AvailabilityStatus.TAKEN else AvailabilityStatus.INVALID,
+                        errorMessage = msg
                     )
                 }
             }
@@ -382,6 +402,7 @@ class MainViewModel(
     fun sendMessageTo(
         peerEntry: NumberRegistryEntry,
         text: String,
+        selectConversation: Boolean = true,
         onSent: (String) -> Unit = {}
     ) {
         val profile = (userProfile.value as? UiState.Success)?.data ?: return
@@ -393,7 +414,9 @@ class MainViewModel(
             val res = repository.sendMessage(profile, peerEntry, text)
             if (res.isSuccess) {
                 val convId = res.getOrNull().orEmpty()
-                _activeConversationId.value = convId
+                if (selectConversation) {
+                    _activeConversationId.value = convId
+                }
                 onSent(convId)
             } else {
                 _toastMessage.value = res.exceptionOrNull()?.localizedMessage ?: "Gagal mengirim pesan"

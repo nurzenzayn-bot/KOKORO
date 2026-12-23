@@ -5,15 +5,15 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.Ringtone
 import android.media.RingtoneManager
-import android.net.Uri
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.core.content.getSystemService
 
 /**
- * BitChord-style call ringing: plays a ringtone and vibrates on incoming calls.
- * Safe to call multiple times; repeated calls reuse the same player.
+ * Plays incoming call ringtone and vibration while respecting the user's ringer mode.
+ * Safe to call multiple times; any previous playback is stopped first.
  */
 class CallRingtonePlayer(private val context: Context) {
 
@@ -23,25 +23,31 @@ class CallRingtonePlayer(private val context: Context) {
 
     fun startIncomingRingtone() {
         stopRingtone()
-        try {
-            val audioManager = context.getSystemService<AudioManager>()
-            audioManager?.let {
-                if (it.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
-                    it.ringerMode = AudioManager.RINGER_MODE_NORMAL
-                }
-                it.isSpeakerphoneOn = false
-            }
+        val audioManager = context.getSystemService<AudioManager>()
+        val ringerMode = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
 
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ringtone = RingtoneManager.getRingtone(context, uri).also {
-                it?.play()
+        if (ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+            try {
+                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ringtone = RingtoneManager.getRingtone(context, uri)?.also { rt ->
+                    rt.audioAttributes = AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        rt.isLooping = true
+                    }
+                    rt.play()
+                }
+            } catch (_: Exception) {
+                // Ringtone playback is best-effort.
             }
-        } catch (_: Exception) {
-            // Silently ignore; ringtone is best-effort.
         }
 
-        startVibration()
+        if (ringerMode != AudioManager.RINGER_MODE_SILENT) {
+            startVibration()
+        }
     }
 
     fun stopRingtone() {
@@ -55,22 +61,34 @@ class CallRingtonePlayer(private val context: Context) {
 
     private fun startVibration() {
         if (vibrateRunning) return
-        vibrator = context.getSystemService<Vibrator>()
-        if (vibrator == null || !vibrator!!.hasVibrator()) return
+        val resolvedVibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService<VibratorManager>()?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService<Vibrator>()
+        } ?: return
+
+        if (!resolvedVibrator.hasVibrator()) return
+        vibrator = resolvedVibrator
         vibrateRunning = true
-        vibrator!!.let { v ->
+        try {
             val pattern = longArrayOf(0, 600, 200, 600)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                v.vibrate(VibrationEffect.createWaveform(pattern, 0))
+                resolvedVibrator.vibrate(VibrationEffect.createWaveform(pattern, 0))
             } else {
                 @Suppress("DEPRECATION")
-                v.vibrate(pattern, 0)
+                resolvedVibrator.vibrate(pattern, 0)
             }
+        } catch (_: Exception) {
+            vibrateRunning = false
         }
     }
 
     private fun stopVibration() {
-        vibrator?.cancel()
+        try {
+            vibrator?.cancel()
+        } catch (_: Exception) {
+        }
         vibrator = null
         vibrateRunning = false
     }

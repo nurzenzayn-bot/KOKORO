@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.webrtc.PeerConnection
 import org.webrtc.VideoTrack
 import java.util.UUID
 
@@ -65,20 +66,76 @@ class CallCoordinatorViewModel(
 
     private var activeCallJob: Job? = null
     private var iceObserverJob: Job? = null
+    private var iceStateJob: Job? = null
     private var callSetupJob: Job? = null
     private var timerJob: Job? = null
+    private var timeoutJob: Job? = null
     private var incomingWatchJob: Job? = null
+    private var notificationActionJob: Job? = null
 
     private val processedCandidateIds = mutableSetOf<String>()
+    private val ignoredCallIds = mutableSetOf<String>()
     private var historyRecordedForCallId: String? = null
     private var currentProfileSnapshot: UserProfile? = null
 
     init {
         observeIncomingCalls()
+        observeNotificationActions()
+        observeIceConnectionState()
     }
 
     fun updateCurrentProfile(profile: UserProfile?) {
         currentProfileSnapshot = profile
+    }
+
+    private fun observeNotificationActions() {
+        notificationActionJob?.cancel()
+        notificationActionJob = viewModelScope.launch {
+            CallForegroundService.declineEvents.collect { actionCallId ->
+                val state = _callState.value
+                if (state.phase != CallUiPhase.IDLE &&
+                    (actionCallId.isBlank() || actionCallId == state.callId)
+                ) {
+                    declineOrEndCall()
+                }
+            }
+        }
+    }
+
+    private fun observeIceConnectionState() {
+        iceStateJob?.cancel()
+        iceStateJob = viewModelScope.launch {
+            webRtcManager.iceConnectionState.collect { iceState ->
+                val current = _callState.value
+                if (current.phase == CallUiPhase.IDLE) return@collect
+
+                when (iceState) {
+                    PeerConnection.IceConnectionState.CONNECTED,
+                    PeerConnection.IceConnectionState.COMPLETED -> {
+                        if (current.phase == CallUiPhase.CONNECTING || current.phase == CallUiPhase.OUTGOING_RINGING) {
+                            onCallConnected()
+                        }
+                    }
+                    PeerConnection.IceConnectionState.FAILED -> {
+                        if (current.phase == CallUiPhase.CONNECTING || current.phase == CallUiPhase.CONNECTED) {
+                            val callId = current.callId
+                            recordCallHistoryIfNeeded(current, "ended")
+                            cleanupAndReset("Koneksi media gagal. Periksa jaringan Wi-Fi atau seluler Anda.")
+                            if (callId.isNotBlank()) {
+                                viewModelScope.launch {
+                                    repository.updateCallStatus(callId, "ended")
+                                }
+                            }
+                        }
+                    }
+                    PeerConnection.IceConnectionState.DISCONNECTED -> {
+                        // Brief disconnects can recover automatically; wait before treating as ended.
+                        Log.w(TAG, "ICE connection disconnected for call ${current.callId}")
+                    }
+                    else -> Unit
+                }
+            }
+        }
     }
 
     private fun observeIncomingCalls() {
@@ -90,21 +147,30 @@ class CallCoordinatorViewModel(
                     Log.w(TAG, "Error observing incoming calls", root)
                 }
                 .collect { sessions ->
-                    val activeId = _callState.value.callId
-                    if (_callState.value.phase == CallUiPhase.IDLE) {
-                        val incoming = sessions.firstOrNull { session ->
-                            session.calleeUid == currentUserId && session.status == "ringing"
-                        }
-                        if (incoming != null && incoming.id != activeId) {
-                            onIncomingCallDetected(incoming)
-                        }
+                    if (_callState.value.phase != CallUiPhase.IDLE) return@collect
+                    val nowMs = System.currentTimeMillis()
+                    val incoming = sessions.firstOrNull { session ->
+                        session.calleeUid == currentUserId &&
+                            session.status == "ringing" &&
+                            session.id !in ignoredCallIds &&
+                            isFreshIncomingCall(session, nowMs)
+                    }
+                    if (incoming != null) {
+                        onIncomingCallDetected(incoming)
                     }
                 }
         }
     }
 
+    private fun isFreshIncomingCall(session: CallSession, nowMs: Long): Boolean {
+        val createdAtMs = session.createdAt?.toDate()?.time ?: return true
+        return (nowMs - createdAtMs) <= STALE_INCOMING_THRESHOLD_MS
+    }
+
     private fun onIncomingCallDetected(session: CallSession) {
         val isVideo = CallMediaType.fromWire(session.callType) == CallMediaType.VIDEO
+        processedCandidateIds.clear()
+        historyRecordedForCallId = null
         _callState.value = ActiveCallUiState(
             phase = CallUiPhase.INCOMING_RINGING,
             callId = session.id,
@@ -117,12 +183,15 @@ class CallCoordinatorViewModel(
             isLocalVideoEnabled = isVideo,
             isMinimized = false
         )
-        // Ring + notify even if the app is backgrounded.
+        // Ring + notify even if the app is backgrounded without crashing API 34+ mic FGS.
         ringtonePlayer.startIncomingRingtone()
-        safeStartIncomingForegroundService(
-            title = session.callerName.ifBlank { session.callerNumber },
-            status = if (isVideo) "Panggilan video masuk…" else "Panggilan suara masuk…"
+        CallForegroundService.showIncomingNotification(
+            context = context,
+            callId = session.id,
+            peerTitle = session.callerName.ifBlank { session.callerNumber },
+            statusText = if (isVideo) "Panggilan video masuk…" else "Panggilan suara masuk…"
         )
+        startRingingTimeout(session.id, isOutgoing = false)
         observeActiveCallDocument(session.id)
     }
 
@@ -152,7 +221,7 @@ class CallCoordinatorViewModel(
             isMinimized = false
         )
 
-        safeStartForegroundService(target.displayName, "Memanggil ${target.sixDigitId}…")
+        safeStartForegroundService(target.displayName, "Memanggil ${target.sixDigitId}…", callId)
 
         callSetupJob?.cancel()
         callSetupJob = viewModelScope.launch {
@@ -183,6 +252,7 @@ class CallCoordinatorViewModel(
                     cleanupAndReset("Gagal memulai panggilan: ${res.exceptionOrNull()?.localizedMessage ?: "Error"}")
                     return@launch
                 }
+                startRingingTimeout(callId, isOutgoing = true)
                 observeActiveCallDocument(callId)
                 observeRemoteIceCandidates(callId)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -199,8 +269,10 @@ class CallCoordinatorViewModel(
         if (state.phase != CallUiPhase.INCOMING_RINGING || state.callId.isBlank()) return
 
         ringtonePlayer.stopRingtone()
+        CallForegroundService.cancelIncomingNotification(context)
         _callState.update { it.copy(phase = CallUiPhase.CONNECTING, isMinimized = false) }
-        safeStartForegroundService(state.peerName, "Menghubungkan…")
+        safeStartForegroundService(state.peerName, "Menghubungkan…", state.callId)
+        startConnectingTimeout(state.callId)
 
         callSetupJob?.cancel()
         callSetupJob = viewModelScope.launch {
@@ -231,7 +303,7 @@ class CallCoordinatorViewModel(
                 val ansRes = repository.answerCallSession(state.callId, answerSdp)
                 if (ansRes.isSuccess) {
                     observeRemoteIceCandidates(state.callId)
-                    onCallConnected()
+                    // Wait for ICE CONNECTED/COMPLETED before starting duration timer.
                 } else {
                     cleanupAndReset("Gagal menjawab panggilan")
                 }
@@ -261,6 +333,9 @@ class CallCoordinatorViewModel(
         }
 
         val callId = state.callId
+        if (callId.isNotBlank()) {
+            ignoredCallIds.add(callId)
+        }
         ringtonePlayer.stopRingtone()
         recordCallHistoryIfNeeded(state, finalStatus)
         cleanupAndReset(null)
@@ -286,7 +361,13 @@ class CallCoordinatorViewModel(
 
     fun toggleLocalVideo() {
         val next = !_callState.value.isLocalVideoEnabled
-        webRtcManager.enableLocalVideo(next)
+        val applied = webRtcManager.enableLocalVideo(next)
+        if (!applied && next) {
+            _callState.update {
+                it.copy(errorMessage = "Video hanya bisa diaktifkan dari awal panggilan (mulai via Video Call).")
+            }
+            return
+        }
         _callState.update { it.copy(isLocalVideoEnabled = next, isVideoCall = it.isVideoCall || next) }
     }
 
@@ -302,6 +383,38 @@ class CallCoordinatorViewModel(
         _callState.update { it.copy(errorMessage = null) }
     }
 
+    private fun startRingingTimeout(callId: String, isOutgoing: Boolean) {
+        timeoutJob?.cancel()
+        timeoutJob = viewModelScope.launch {
+            delay(RINGING_TIMEOUT_MS)
+            val current = _callState.value
+            if (current.callId == callId &&
+                (current.phase == CallUiPhase.OUTGOING_RINGING || current.phase == CallUiPhase.INCOMING_RINGING)
+            ) {
+                ignoredCallIds.add(callId)
+                recordCallHistoryIfNeeded(current, "missed")
+                cleanupAndReset(
+                    if (isOutgoing) "Tidak ada jawaban" else "Panggilan tak terjawab"
+                )
+                repository.updateCallStatus(callId, "missed")
+            }
+        }
+    }
+
+    private fun startConnectingTimeout(callId: String) {
+        timeoutJob?.cancel()
+        timeoutJob = viewModelScope.launch {
+            delay(CONNECTING_TIMEOUT_MS)
+            val current = _callState.value
+            if (current.callId == callId && current.phase == CallUiPhase.CONNECTING) {
+                ignoredCallIds.add(callId)
+                recordCallHistoryIfNeeded(current, "ended")
+                cleanupAndReset("Waktu koneksi habis. Periksa koneksi internet Anda.")
+                repository.updateCallStatus(callId, "ended")
+            }
+        }
+    }
+
     private fun observeActiveCallDocument(callId: String) {
         activeCallJob?.cancel()
         activeCallJob = viewModelScope.launch {
@@ -315,15 +428,31 @@ class CallCoordinatorViewModel(
                     when (session.status) {
                         "connected" -> {
                             val answer = session.sdpAnswer
-                            if (current.isOutgoing && !answer.isNullOrBlank()) {
-                                webRtcManager.setRemoteAnswer(answer)
-                                onCallConnected()
+                            if (current.isOutgoing &&
+                                current.phase == CallUiPhase.OUTGOING_RINGING &&
+                                !answer.isNullOrBlank()
+                            ) {
+                                _callState.update { it.copy(phase = CallUiPhase.CONNECTING) }
+                                safeStartForegroundService(current.peerName, "Menghubungkan…", callId)
+                                startConnectingTimeout(callId)
+                                try {
+                                    webRtcManager.setRemoteAnswer(answer)
+                                    // Wait for ICE CONNECTED/COMPLETED before starting duration timer.
+                                } catch (e: Exception) {
+                                    Log.e(TAG, "Failed to apply remote SDP answer", e)
+                                    cleanupAndReset("Gagal memproses jawaban panggilan")
+                                }
                             }
                         }
                         "ended", "rejected", "missed" -> {
+                            ignoredCallIds.add(callId)
                             recordCallHistoryIfNeeded(current, session.status)
                             cleanupAndReset(
-                                if (session.status == "rejected") "Panggilan ditolak" else null
+                                when (session.status) {
+                                    "rejected" -> "Panggilan ditolak"
+                                    "missed" -> if (current.isOutgoing) "Tidak ada jawaban" else null
+                                    else -> null
+                                }
                             )
                         }
                     }
@@ -354,8 +483,10 @@ class CallCoordinatorViewModel(
 
     private fun onCallConnected() {
         if (_callState.value.phase == CallUiPhase.CONNECTED) return
+        timeoutJob?.cancel()
+        val current = _callState.value
         _callState.update { it.copy(phase = CallUiPhase.CONNECTED) }
-        safeStartForegroundService(_callState.value.peerName, "Panggilan terhubung")
+        safeStartForegroundService(current.peerName, "Panggilan terhubung", current.callId)
 
         timerJob?.cancel()
         timerJob = viewModelScope.launch {
@@ -389,19 +520,11 @@ class CallCoordinatorViewModel(
         }
     }
 
-    private fun safeStartForegroundService(title: String, status: String) {
+    private fun safeStartForegroundService(title: String, status: String, callId: String) {
         try {
-            CallForegroundService.start(context, title, status)
+            CallForegroundService.start(context, title, status, callId)
         } catch (e: Exception) {
             Log.w(TAG, "Unable to start foreground service: ${e.message}")
-        }
-    }
-
-    private fun safeStartIncomingForegroundService(title: String, status: String) {
-        try {
-            CallForegroundService.startIncoming(context, title, status)
-        } catch (e: Exception) {
-            Log.w(TAG, "Unable to start incoming call notification: ${e.message}")
         }
     }
 
@@ -411,6 +534,7 @@ class CallCoordinatorViewModel(
         activeCallJob?.cancel()
         iceObserverJob?.cancel()
         timerJob?.cancel()
+        timeoutJob?.cancel()
         processedCandidateIds.clear()
         webRtcManager.closePeerConnection()
         try {
@@ -427,11 +551,16 @@ class CallCoordinatorViewModel(
         super.onCleared()
         ringtonePlayer.stopRingtone()
         incomingWatchJob?.cancel()
+        notificationActionJob?.cancel()
+        iceStateJob?.cancel()
         cleanupAndReset(null)
         webRtcManager.release()
     }
 
     private companion object {
         const val TAG = "CallCoordinatorVM"
+        const val RINGING_TIMEOUT_MS = 45_000L
+        const val CONNECTING_TIMEOUT_MS = 25_000L
+        const val STALE_INCOMING_THRESHOLD_MS = 90_000L
     }
 }

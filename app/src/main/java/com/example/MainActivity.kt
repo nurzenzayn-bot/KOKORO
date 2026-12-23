@@ -386,9 +386,19 @@ fun AuthenticatedHexaCallApp(
                     val bottomClearance = if (hasMiniCall) 168.dp else 108.dp
                     val bottomPadding = PaddingValues(bottom = bottomClearance)
 
+                    val totalMissedCount = (historyState as? UiState.Success)?.data
+                        ?.count { com.example.data.CallDirection.fromWire(it.direction) == com.example.data.CallDirection.MISSED } ?: 0
+                    var seenMissedCount by remember { mutableIntStateOf(totalMissedCount) }
+                    LaunchedEffect(selectedTab, totalMissedCount) {
+                        if (selectedTab == 1 || totalMissedCount < seenMissedCount) {
+                            seenMissedCount = totalMissedCount
+                        }
+                    }
+                    val missedBadgeCount = (totalMissedCount - seenMissedCount).coerceAtLeast(0)
+
                     val navItems = listOf(
                         GlassNavItem("dialer", stringResource(R.string.tab_dialer), Icons.Rounded.Dialpad, Icons.Outlined.Dialpad),
-                        GlassNavItem("history", stringResource(R.string.tab_history), Icons.Rounded.History, Icons.Outlined.History),
+                        GlassNavItem("history", stringResource(R.string.tab_history), Icons.Rounded.History, Icons.Outlined.History, badgeCount = missedBadgeCount),
                         GlassNavItem("contacts", stringResource(R.string.tab_contacts), Icons.Rounded.Contacts, Icons.Outlined.Contacts),
                         GlassNavItem("messages", stringResource(R.string.tab_messages), Icons.AutoMirrored.Rounded.Chat, Icons.AutoMirrored.Outlined.Chat)
                     )

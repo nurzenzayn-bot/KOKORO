@@ -165,7 +165,14 @@ class CallCoordinatorViewModel(
                             isFreshIncomingCall(session, nowMs)
                     }
                     if (incoming != null) {
-                        onIncomingCallDetected(incoming)
+                        if (com.example.data.BlockedNumbersStore.isBlocked(context, incoming.callerNumber)) {
+                            ignoredCallIds.add(incoming.id)
+                            viewModelScope.launch {
+                                repository.updateCallStatus(incoming.id, "rejected")
+                            }
+                        } else {
+                            onIncomingCallDetected(incoming)
+                        }
                     }
                 }
         }

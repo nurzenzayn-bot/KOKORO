@@ -1,5 +1,10 @@
 # Riwayat Perubahan KOKORO
 
+## v1.0.14 (Build 14) — 23 Dec 2026, 14:56 WIB
+- **Commit:** `49acbc1`
+- **Perubahan:** Merge pull request #5 from nurzenzayn-bot/fix/call-connect-and-contrast
+- **Artefak:** `KOKORO-v1.0.14-release.apk`
+
 ## v1.0.12 (Build 12) — 23 Dec 2026, 13:32 WIB
 - **Commit:** `4ebbc3e`
 - **Perubahan:** Merge pull request #3 from nurzenzayn-bot/feat/search-filter-share
